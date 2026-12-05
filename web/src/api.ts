@@ -145,3 +145,19 @@ export async function removeGameDomain(domain: string): Promise<OpResponse> {
   const { data } = await api.delete<OpResponse>("/game-ips/domain", { data: { domain } });
   return data;
 }
+
+// ============ 监控开关 / 活动日志 ============
+export async function fetchMonitorApps(): Promise<import("./types").MonitorAppsResponse> {
+  const { data } = await api.get("/monitor-apps");
+  return { dpi: !!data.dpi, apps: data.apps || [] };
+}
+
+export async function toggleMonitorApp(id: string, enabled: boolean, category: string) {
+  const { data } = await api.post("/monitor-apps", { id, enabled, category });
+  return data;
+}
+
+export async function fetchActivityLog(mac: string, date: string): Promise<import("./types").ActivityLog> {
+  const { data } = await api.get("/activity-log", { params: { mac, date } });
+  return data;
+}

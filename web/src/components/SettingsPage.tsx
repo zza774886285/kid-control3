@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { fetchSettings, postSettings, setVacation, fetchGameIps, addGameIp, removeGameIp, addGameDomain, removeGameDomain } from "../api";
 import type { GameIpEntry } from "../types";
+import MonitorApps from "./MonitorApps";
 
 interface TabletInfo {
   name: string;
@@ -19,6 +20,8 @@ function GameIpManager() {
   const [newLabel, setNewLabel] = useState("");
   const [newDomain, setNewDomain] = useState("");
   const [msg, setMsg] = useState("");
+  const [autoExpanded, setAutoExpanded] = useState(false);
+  const [ipQuery, setIpQuery] = useState("");
 
   async function reload() {
     try {
@@ -64,6 +67,14 @@ function GameIpManager() {
 
   const manualIps = ips.filter(i => i.source === "manual");
   const autoIps = ips.filter(i => i.source === "auto");
+
+  // 自动发现的 IP 常有两三千条，默认只显示前一小段，配搜索框
+  const filteredAuto = useMemo(() => {
+    const q = ipQuery.trim().toLowerCase();
+    if (!q) return autoIps;
+    return autoIps.filter(i => i.addr.toLowerCase().includes(q) || (i.label || "").toLowerCase().includes(q));
+  }, [autoIps, ipQuery]);
+  const visibleAuto = autoExpanded ? filteredAuto : filteredAuto.slice(0, 8);
 
   return (
     <div className="rounded-2xl glass p-5">
@@ -138,11 +149,28 @@ function GameIpManager() {
       {/* 自动发现的 IP */}
       {autoIps.length > 0 && (
         <div>
-          <label className="text-xs block mb-2" style={{ color: "var(--t3)" }}>
-            自动发现（{autoIps.length} 条，来自 DNS 和连接表）
-          </label>
+          <div className="flex items-center justify-between mb-2">
+            <label className="text-xs" style={{ color: "var(--t3)" }}>
+              自动发现（{autoIps.length} 条，来自 DNS 和连接表）
+              {ipQuery.trim() && `｜匹配 ${filteredAuto.length} 条`}
+            </label>
+            <button
+              onClick={() => setAutoExpanded(v => !v)}
+              className="text-xs px-2.5 py-1 rounded-full cursor-pointer"
+              style={{ background: "rgba(16,185,129,0.12)", border: "1px solid rgba(16,185,129,0.25)", color: "#10b981" }}
+            >
+              {autoExpanded ? "收起" : `展开全部 ${autoIps.length} 条`}
+            </button>
+          </div>
+          <input
+            value={ipQuery}
+            onChange={e => setIpQuery(e.target.value)}
+            placeholder="搜索 IP 或标签…"
+            className="w-full mb-2 px-3 py-1.5 rounded-lg text-xs outline-none"
+            style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", color: "var(--t1)" }}
+          />
           <div className="space-y-1.5">
-            {autoIps.map(ip => (
+            {visibleAuto.map(ip => (
               <div key={ip.addr} className="flex items-center justify-between text-xs px-3 py-1.5 rounded-lg"
                 style={{ background: "rgba(16,185,129,0.05)", border: "1px solid rgba(16,185,129,0.1)" }}>
                 <div className="flex items-center gap-2">
@@ -153,7 +181,15 @@ function GameIpManager() {
                   className="cursor-pointer transition-colors" style={{ color: "rgba(239,68,68,0.6)" }}>删除</button>
               </div>
             ))}
+            {visibleAuto.length === 0 && (
+              <div className="text-xs text-center py-3" style={{ color: "var(--t3)" }}>没有匹配的 IP</div>
+            )}
           </div>
+          {!autoExpanded && filteredAuto.length > visibleAuto.length && (
+            <div className="text-[11px] text-center mt-2" style={{ color: "var(--t3)" }}>
+              还有 {filteredAuto.length - visibleAuto.length} 条未显示，点右上角展开或搜索缩小范围
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -414,6 +450,9 @@ export default function SettingsPage() {
           </div>
         </div>
       </div>
+
+      {/* 监控内容开关（视频/游戏/其他 App 是否计入时长） */}
+      <MonitorApps />
 
       {/* 游戏 IP 管理 */}
       <GameIpManager />

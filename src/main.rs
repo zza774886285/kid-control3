@@ -124,8 +124,9 @@ async fn main() {
     });
 
     // DPI 数据源（ROS-DPI 的 MySQL）：启用后 get_daily_active_minutes 优先用它的连接级时长
+    let dpi_db = db.clone();
     tokio::spawn(async move {
-        detector::dpi_source::run_loop().await;
+        detector::dpi_source::run_loop(dpi_db).await;
     });
 
     // Admin API 路由（管理端）
@@ -134,6 +135,8 @@ async fn main() {
         .route("/api/video-windows", get(api::data::get_video_windows))
         .route("/api/weekly-stats", get(api::data::get_weekly_stats))
         .route("/api/recent-activity", get(api::data::get_recent_activity))
+        .route("/api/activity-log", get(api::data::get_activity_log))
+        .route("/api/monitor-apps", get(api::monitor::get_monitor_apps).post(api::monitor::toggle_monitor_app))
         .route("/api/control-status", get(api::control::get_control_status))
         .route("/api/settings", get(api::config_api::get_settings).post(api::config_api::post_settings))
         .route("/api/vacation", get(api::config_api::get_vacation).post(api::config_api::set_vacation))

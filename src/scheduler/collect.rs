@@ -117,8 +117,35 @@ async fn unblock(
     true
 }
 
-/// 按当前配置对单台设备判定并立即应用封禁/解封，返回原因
+async fn read_block_state(mac_upper: &str) -> bool {
+    FW_STATE.read().await.get(mac_upper).copied().unwrap_or(false)
+}
+
+/// 按当前配置对单台设备判定并立即应用封禁/解封，返回原因。
+/// 只有「封禁状态真的翻转」时才写 event_log，避免 30 秒一轮刷出重复事件。
 pub async fn apply_device(
+    ros: &RosClient,
+    config: &ConfigManager,
+    db: &Database,
+    mac_upper: &str,
+    name: &str,
+    ip: &str,
+    ipv6_comment: &str,
+    block_list: &str,
+) -> &'static str {
+    let was_blocked = read_block_state(mac_upper).await;
+    let reason = apply_device_inner(ros, config, db, mac_upper, name, ip, ipv6_comment, block_list).await;
+    let now_blocked = read_block_state(mac_upper).await;
+    if was_blocked != now_blocked {
+        let kind = if now_blocked { "block" } else { "release" };
+        if let Err(e) = db.log_event(mac_upper, kind, reason) {
+            warn!("写事件日志失败 {} {}: {}", mac_upper, kind, e);
+        }
+    }
+    reason
+}
+
+async fn apply_device_inner(
     ros: &RosClient,
     config: &ConfigManager,
     db: &Database,

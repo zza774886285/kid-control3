@@ -55,6 +55,16 @@ pub async fn kid_adjust(
     match result {
         Ok(limit_sec) => {
             apply_now(&state.ros, &state.config, &state.db, &mac_upper).await;
+            let remain_min = ((limit_sec - usage_sec) / 60).max(0);
+            let detail = match req.set_remaining_min {
+                Some(mins) => format!("设定剩余 {} 分钟（→ 剩余 {} 分钟）", mins.max(0), remain_min),
+                None => format!(
+                    "{} 分钟（→ 剩余 {} 分钟）",
+                    if req.delta >= 0 { format!("加 {}", req.delta / 60) } else { format!("减 {}", -req.delta / 60) },
+                    remain_min
+                ),
+            };
+            let _ = state.db.log_event(&mac_upper, "adjust", &detail);
             Json(json!({"ok": true, "new_limit_sec": limit_sec}))
         }
         Err(e) => Json(json!({"ok": false, "error": e.to_string()})),
@@ -71,6 +81,11 @@ pub async fn switch_device(
     match state.config.set(&key, val) {
         Ok(()) => {
             apply_now(&state.ros, &state.config, &state.db, &mac_upper).await;
+            let _ = state.db.log_event(
+                &mac_upper,
+                if req.enabled { "switch_on" } else { "switch_off" },
+                if req.enabled { "打开上网开关" } else { "关闭上网开关（断网）" },
+            );
             Json(json!({"ok": true, "blocked": !req.enabled}))
         }
         Err(e) => Json(json!({"ok": false, "error": e.to_string()})),
@@ -87,6 +102,11 @@ pub async fn pause_device(
     match state.config.set(&key, val) {
         Ok(()) => {
             apply_now(&state.ros, &state.config, &state.db, &mac_upper).await;
+            let _ = state.db.log_event(
+                &mac_upper,
+                if req.paused { "pause" } else { "unpause" },
+                if req.paused { "开启大人模式（暂停计时）" } else { "关闭大人模式（恢复管控）" },
+            );
             Json(json!({"ok": true}))
         }
         Err(e) => Json(json!({"ok": false, "error": e.to_string()})),

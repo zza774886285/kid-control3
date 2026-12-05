@@ -4,6 +4,7 @@ import Layout from "./components/Layout";
 import Dashboard from "./components/Dashboard";
 import PointsPage from "./components/PointsPage";
 import SettingsPage from "./components/SettingsPage";
+import LogsPage from "./components/LogsPage";
 import "./index.css";
 
 export default function App() {
@@ -14,6 +15,7 @@ export default function App() {
           <Route path="/" element={<Layout />}>
             <Route index element={<Dashboard />} />
             <Route path="points" element={<PointsPage />} />
+            <Route path="logs" element={<LogsPage />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>
         </Routes>

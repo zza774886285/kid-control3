@@ -1,0 +1,339 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { ActivityLog, Device } from "../types";
+import { fetchActivityLog, fetchData } from "../api";
+
+const CATEGORY_COLOR: Record<string, string> = {
+  video: "#f59e0b",
+  game: "#a855f7",
+  other: "rgba(148,163,184,0.55)",
+};
+
+const EVENT_META: Record<string, { icon: string; text: string; color: string }> = {
+  block: { icon: "🚫", text: "断网", color: "#ef4444" },
+  release: { icon: "✅", text: "恢复上网", color: "#22c55e" },
+  switch_off: { icon: "⛔", text: "手动断网", color: "#ef4444" },
+  switch_on: { icon: "🔓", text: "手动恢复", color: "#22c55e" },
+  pause: { icon: "👤", text: "大人模式", color: "#f59e0b" },
+  unpause: { icon: "👤", text: "关闭大人模式", color: "#94a3b8" },
+  adjust: { icon: "⏱️", text: "调整时间", color: "#60a5fa" },
+};
+
+function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** 10 分钟分桶的下标：00:00 → 0，23:50 → 143 */
+function slotIndex(hhmm: string) {
+  const [h, m] = hhmm.split(":").map((v) => parseInt(v, 10));
+  if (Number.isNaN(h) || Number.isNaN(m)) return -1;
+  return Math.floor((h * 60 + m) / 10);
+}
+
+export default function LogsPage() {
+  const [devices, setDevices] = useState<Device[]>([]);
+  const [mac, setMac] = useState("");
+  const [date, setDate] = useState(today());
+  const [log, setLog] = useState<ActivityLog | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    fetchData()
+      .then((d) => {
+        const list = [...(d.devices || [])].sort((a, b) =>
+          a.name.localeCompare(b.name, "zh")
+        );
+        setDevices(list);
+        if (list.length > 0) setMac((prev) => prev || list[0].mac);
+      })
+      .catch((e) => console.error(e));
+  }, []);
+
+  const load = useCallback(async () => {
+    if (!mac) return;
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetchActivityLog(mac, date);
+      if ((res as unknown as { error?: string }).error) {
+        setError((res as unknown as { error: string }).error);
+      } else {
+        setLog(res);
+      }
+    } catch (e) {
+      console.error(e);
+      setError("日志加载失败");
+    } finally {
+      setLoading(false);
+    }
+  }, [mac, date]);
+
+  useEffect(() => {
+    load();
+    const isToday = date === today();
+    if (!isToday) return;
+    const timer = setInterval(load, 60000);
+    return () => clearInterval(timer);
+  }, [load, date]);
+
+  /** DPI 不可用时的兜底：用 kc3 自己的分钟判定拼出 10 分钟段 */
+  const windowBuckets = useMemo(() => {
+    const slots = new Map<number, Map<string, number>>();
+    for (const w of log?.windows || []) {
+      if (w.status !== "ACTIVE" || !w.type || w.type === "none") continue;
+      const idx = slotIndex(w.time);
+      if (idx < 0) continue;
+      const apps = slots.get(idx) || new Map<string, number>();
+      apps.set(w.type, (apps.get(w.type) || 0) + 1);
+      slots.set(idx, apps);
+    }
+    return [...slots.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([idx, apps]) => {
+        const list = [...apps.entries()]
+          .sort((a, b) => b[1] - a[1])
+          .map(([id, minutes]) => ({
+            id,
+            label: (log?.windows.find((w) => w.type === id)?.label) || id,
+            category: id.startsWith("game") ? "game" : "video",
+            monitored: true,
+            minutes,
+            mb: 0,
+          }));
+        const pad = (n: number) => String(n).padStart(2, "0");
+        return {
+          start: `${pad(Math.floor((idx * 10) / 60))}:${pad((idx * 10) % 60)}`,
+          end: `${pad(Math.floor(((idx + 1) * 10) / 60) % 24)}:${pad(((idx + 1) * 10) % 60)}`,
+          minutes: list.reduce((s, a) => s + a.minutes, 0),
+          mb: 0,
+          apps: list,
+        };
+      });
+  }, [log]);
+
+  const usingDpi = (log?.buckets?.length || 0) > 0;
+  const bucketSource = usingDpi ? log!.buckets : windowBuckets;
+  const activeBuckets = bucketSource.filter((b) => b.minutes > 0);
+
+  const bucketBySlot = useMemo(() => {
+    const map = new Map<number, ActivityLog["buckets"][number]>();
+    for (const b of bucketSource) {
+      const idx = slotIndex(b.start);
+      if (idx >= 0) map.set(idx, b);
+    }
+    return map;
+  }, [bucketSource]);
+
+  /** 每个 10 分钟格子的主类别：优先监控类（视频/游戏），否则算「其它流量」 */
+  const slotColor = (idx: number) => {
+    const b = bucketBySlot.get(idx);
+    if (!b || b.minutes === 0) return "rgba(255,255,255,0.04)";
+    const minutes = { video: 0, game: 0, other: 0 } as Record<string, number>;
+    for (const a of b.apps) {
+      const cat = a.category === "video" || a.category === "game" ? a.category : "other";
+      minutes[cat] += a.minutes;
+    }
+    if (minutes.game > 0 && minutes.game >= minutes.video) return CATEGORY_COLOR.game;
+    if (minutes.video > 0) return CATEGORY_COLOR.video;
+    return CATEGORY_COLOR.other;
+  };
+
+  const events = log?.events || [];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold" style={{ color: "var(--t1)" }}>活动日志</h1>
+          <p className="text-xs mt-0.5" style={{ color: "var(--t3)" }}>
+            每 10 分钟一段，看这台设备在干什么；下面还有管控事件记录
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <input
+            type="date"
+            value={date}
+            max={today()}
+            onChange={(e) => setDate(e.target.value)}
+            className="rounded-xl px-3 py-1.5 text-sm outline-none"
+            style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)", color: "var(--t1)" }}
+          />
+          <button
+            onClick={load}
+            className="px-3 py-1.5 rounded-full text-xs cursor-pointer"
+            style={{ background: "var(--acc-g2)", border: "1px solid var(--acc-g)", color: "var(--acc)" }}
+          >
+            刷新
+          </button>
+        </div>
+      </div>
+
+      {/* 设备切换 */}
+      <div className="flex flex-wrap gap-2">
+        {devices.map((d) => {
+          const active = d.mac === mac;
+          return (
+            <button
+              key={d.mac}
+              onClick={() => setMac(d.mac)}
+              className="px-4 py-1.5 rounded-full text-sm cursor-pointer transition-all"
+              style={
+                active
+                  ? { background: "var(--acc-g2)", border: "1px solid var(--acc-g)", color: "var(--acc)" }
+                  : { background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)", color: "var(--t3)" }
+              }
+            >
+              {d.name}
+            </button>
+          );
+        })}
+      </div>
+
+      {error && (
+        <div className="rounded-xl px-4 py-3 text-sm" style={{ background: "rgba(239,68,68,0.1)", color: "#fca5a5" }}>
+          {error}
+        </div>
+      )}
+
+      {/* 汇总 */}
+      <div className="grid grid-cols-3 gap-3">
+        {[
+          { label: "计入时长", value: log?.summary.active_min ?? 0, unit: "分钟", color: "var(--t1)" },
+          { label: "视频", value: log?.summary.video_min ?? 0, unit: "分钟", color: CATEGORY_COLOR.video },
+          { label: "游戏", value: log?.summary.game_min ?? 0, unit: "分钟", color: CATEGORY_COLOR.game },
+        ].map((s) => (
+          <div key={s.label} className="rounded-2xl glass px-4 py-3">
+            <div className="text-xs" style={{ color: "var(--t3)" }}>{s.label}</div>
+            <div className="text-2xl font-bold font-mono" style={{ color: s.color }}>
+              {s.value}
+              <span className="text-xs font-normal ml-1" style={{ color: "var(--t3)" }}>{s.unit}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* 全天时间条 */}
+      <div className="rounded-2xl glass p-5">
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-sm font-semibold" style={{ color: "var(--t1)" }}>全天分布（00:00 – 24:00）</h3>
+          <div className="flex items-center gap-3 text-[11px]" style={{ color: "var(--t3)" }}>
+            <span><span style={{ color: CATEGORY_COLOR.video }}>■</span> 视频</span>
+            <span><span style={{ color: CATEGORY_COLOR.game }}>■</span> 游戏</span>
+            <span><span style={{ color: CATEGORY_COLOR.other }}>■</span> 其它流量</span>
+          </div>
+        </div>
+        <div className="flex gap-[2px] items-end">
+          {Array.from({ length: 144 }).map((_, i) => {
+            const b = bucketBySlot.get(i);
+            const title = b
+              ? `${b.start}-${b.end} ${b.minutes} 分钟 / ${b.mb} MB｜${(b.apps || [])
+                  .slice(0, 3)
+                  .map((a) => `${a.label}${a.monitored ? "" : "(未监控)"} ${a.minutes}分`)
+                  .join("，")}`
+              : `${String(Math.floor((i * 10) / 60)).padStart(2, "0")}:${String((i * 10) % 60).padStart(2, "0")} 无流量`;
+            return (
+              <div
+                key={i}
+                title={title}
+                className="flex-1 rounded-sm transition-colors"
+                style={{
+                  height: b && b.minutes > 0 ? 26 : 14,
+                  background: slotColor(i),
+                  border: i % 6 === 0 ? "1px solid rgba(255,255,255,0.08)" : "none",
+                }}
+              />
+            );
+          })}
+        </div>
+        <div className="flex justify-between mt-1 text-[10px]" style={{ color: "var(--t3)" }}>
+          {["00", "04", "08", "12", "16", "20", "24"].map((h) => <span key={h}>{h}:00</span>)}
+        </div>
+        {log && !log.dpi && (
+          <p className="text-xs mt-3" style={{ color: "#f59e0b" }}>
+            DPI 未连接：分段明细退化用 kc3 的分钟判定（没有字节数、看不到未监控的 App）。检查 DPI_MYSQL_URL / 3307 端口映射。
+          </p>
+        )}
+      </div>
+
+      {/* 逐段明细 */}
+      <div className="rounded-2xl glass p-5">
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-sm font-semibold" style={{ color: "var(--t1)" }}>
+            分段明细{activeBuckets.length > 0 ? `（${activeBuckets.length} 段有流量）` : ""}
+            {!usingDpi && activeBuckets.length > 0 && (
+              <span className="ml-2 text-[11px] font-normal" style={{ color: "var(--t3)" }}>来自 kc3 分钟判定</span>
+            )}
+          </h3>
+          {loading && <span className="text-xs" style={{ color: "var(--t3)" }}>加载中...</span>}
+        </div>
+        {activeBuckets.length === 0 ? (
+          <div className="text-sm text-center py-6" style={{ color: "var(--t3)" }}>
+            {loading ? "加载中..." : "这一天没有记录到流量"}
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {activeBuckets.map((b) => (
+              <div
+                key={b.start}
+                className="rounded-xl px-3 py-2"
+                style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}
+              >
+                <div className="flex items-center gap-2 mb-1.5">
+                  <span className="text-xs font-mono" style={{ color: "var(--t2)" }}>{b.start}–{b.end}</span>
+                  <span className="text-[11px]" style={{ color: "var(--t3)" }}>{b.minutes} 分钟 · {b.mb} MB</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(b.apps || []).map((a) => {
+                    const color = CATEGORY_COLOR[a.category] || CATEGORY_COLOR.other;
+                    return (
+                      <span
+                        key={a.id}
+                        className="text-[11px] px-2 py-0.5 rounded-full"
+                        title={`${a.id}｜${a.minutes} 分钟 / ${a.mb} MB`}
+                        style={{
+                          color: a.monitored ? color : "var(--t3)",
+                          background: a.monitored ? `${color}22` : "rgba(255,255,255,0.04)",
+                          border: `1px solid ${a.monitored ? `${color}55` : "rgba(255,255,255,0.07)"}`,
+                          opacity: a.monitored ? 1 : 0.75,
+                        }}
+                      >
+                        {a.label} {a.minutes}分
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* 事件 */}
+      <div className="rounded-2xl glass p-5">
+        <h3 className="text-sm font-semibold mb-3" style={{ color: "var(--t1)" }}>
+          管控事件{events.length > 0 ? `（${events.length} 条）` : ""}
+        </h3>
+        {events.length === 0 ? (
+          <div className="text-sm text-center py-6" style={{ color: "var(--t3)" }}>
+            这一天没有断网/恢复/调时间等操作
+          </div>
+        ) : (
+          <div className="space-y-1.5">
+            {events.map((e, i) => {
+              const meta = EVENT_META[e.kind] || { icon: "•", text: e.kind, color: "var(--t3)" };
+              return (
+                <div key={`${e.time}-${i}`} className="flex items-start gap-2 text-xs">
+                  <span className="font-mono shrink-0" style={{ color: "var(--t3)" }}>{e.time.slice(0, 5)}</span>
+                  <span className="shrink-0">{meta.icon}</span>
+                  <span className="shrink-0" style={{ color: meta.color }}>{meta.text}</span>
+                  <span className="min-w-0" style={{ color: "var(--t2)" }}>{e.detail}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

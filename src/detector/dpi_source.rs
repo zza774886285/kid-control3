@@ -7,14 +7,25 @@
 //! - 「娱乐」范围由 DPI_VIDEO_APPS / DPI_GAME_APPS 环境变量控制（逗号分隔 app id），默认覆盖家里在用的
 
 use std::collections::{HashMap, HashSet};
-use std::sync::RwLock;
+use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
 use chrono::{Local, NaiveDate};
-use once_cell::sync::Lazy;
+use once_cell::sync::{Lazy, OnceCell};
 use sqlx::mysql::MySqlPoolOptions;
 use sqlx::Row;
 use tracing::{info, warn};
+
+use crate::db::Database;
+
+/// 监控清单在 config 表里的键。键不存在时用环境变量（旧部署方式）播种；
+/// 键存在但为空字符串表示「用户明确关掉了全部」。
+pub const VIDEO_KEY: &str = "MONITOR_VIDEO_APPS";
+pub const GAME_KEY: &str = "MONITOR_GAME_APPS";
+pub const OTHER_KEY: &str = "MONITOR_OTHER_APPS";
+
+/// 连接池全局句柄：run_loop 建立后写入，供 API 侧按需查时间线/发现的 App。
+static POOL: OnceCell<sqlx::MySqlPool> = OnceCell::new();
 
 /// 缓存超过这个秒数没用更新过，就认为 DPI 不可用，回退原逻辑
 const STALE_SEC: u64 = 300;
@@ -110,13 +121,93 @@ pub fn status() -> (bool, usize) {
 
 fn env_list(key: &str, default: &[&str]) -> HashSet<String> {
     match std::env::var(key) {
-        Ok(v) if !v.trim().is_empty() => v
-            .split(',')
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .collect(),
+        Ok(v) if !v.trim().is_empty() => parse_csv(&v),
         _ => default.iter().map(|s| s.to_string()).collect(),
     }
+}
+
+fn parse_csv(v: &str) -> HashSet<String> {
+    v.split(',')
+        .map(|s| s.trim().to_lowercase())
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
+/// 当前监控清单（视频 / 游戏 / 其他）
+pub struct MonitorSets {
+    pub video: HashSet<String>,
+    pub game: HashSet<String>,
+    pub other: HashSet<String>,
+}
+
+impl MonitorSets {
+    pub fn all_ids(&self) -> Vec<String> {
+        self.video
+            .iter()
+            .chain(self.game.iter())
+            .chain(self.other.iter())
+            .cloned()
+            .collect()
+    }
+
+    pub fn is_monitored(&self, app: &str) -> bool {
+        self.video.contains(app) || self.game.contains(app) || self.other.contains(app)
+    }
+}
+
+/// 键缺失时用环境变量（或内置默认）播种并写库；键存在就按用户设置来，空字符串也算有效值。
+fn load_or_seed(db: &Database, key: &str, env_key: &str, default: &[&str]) -> HashSet<String> {
+    if let Some(v) = db.get_config(key) {
+        return parse_csv(&v);
+    }
+    let seeded = env_list(env_key, default);
+    let mut list: Vec<String> = seeded.into_iter().collect();
+    list.sort();
+    if let Err(e) = db.set_config(key, &list.join(",")) {
+        warn!("写入监控清单 {} 失败: {}", key, e);
+    }
+    list.into_iter().collect()
+}
+
+pub fn monitor_sets(db: &Database) -> MonitorSets {
+    MonitorSets {
+        video: load_or_seed(
+            db,
+            VIDEO_KEY,
+            "DPI_VIDEO_APPS",
+            &[
+                "xiaohongshu",
+                "tencent_video",
+                "hongguo",
+            ],
+        ),
+        game: load_or_seed(
+            db,
+            GAME_KEY,
+            "DPI_GAME_APPS",
+            &["game_egg", "game_preternatural", "game_miga"],
+        ),
+        other: load_or_seed(db, OTHER_KEY, "DPI_OTHER_APPS", &[]),
+    }
+}
+
+/// 按分类读/写清单，供 web 端开关使用。category 取 video / game / other。
+pub fn set_monitored(db: &Database, app: &str, category: &str, enabled: bool) -> anyhow::Result<()> {
+    let (key, env_key, default): (&str, &str, &[&str]) = match category {
+        "video" => (VIDEO_KEY, "DPI_VIDEO_APPS", &["xiaohongshu", "tencent_video", "hongguo"]),
+        "game" => (GAME_KEY, "DPI_GAME_APPS", &["game_egg", "game_preternatural", "game_miga"]),
+        _ => (OTHER_KEY, "DPI_OTHER_APPS", &[]),
+    };
+    let mut set = load_or_seed(db, key, env_key, default);
+    let app = app.trim().to_lowercase();
+    if enabled {
+        set.insert(app);
+    } else {
+        set.remove(&app);
+    }
+    let mut list: Vec<String> = set.into_iter().collect();
+    list.sort();
+    db.set_config(key, &list.join(","))
 }
 
 /// 区间并集总秒数（重叠只算一次）
@@ -249,8 +340,15 @@ fn secs_to_min(sec: i64) -> i64 {
     (sec + 30) / 60
 }
 
-/// 后台循环：定期把 DPI 的当天数据算成分钟数写进缓存
-pub async fn run_loop() {
+fn sorted_csv(set: &HashSet<String>) -> String {
+    let mut v: Vec<&String> = set.iter().collect();
+    v.sort();
+    v.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(",")
+}
+
+/// 后台循环：定期把 DPI 的当天数据算成分钟数写进缓存。
+/// 每轮重新读监控清单，web 端开关改完最多 REFRESH_SEC 秒生效，不用重启。
+pub async fn run_loop(db: Arc<Database>) {
     let url = match std::env::var("DPI_MYSQL_URL") {
         Ok(v) if !v.trim().is_empty() => v.trim().to_string(),
         _ => {
@@ -259,24 +357,15 @@ pub async fn run_loop() {
         }
     };
 
-    let video_apps = env_list(
-        "DPI_VIDEO_APPS",
-        &[
-            "xiaohongshu",
-            "douyin",
-            "kuaishou",
-            "tencent_video",
-            "iqiyi",
-            "youku",
-            "bilibili",
-            "hongguo",
-            "mgtv",
-            "ixigua",
-        ],
-    );
-    let game_apps = env_list(
-        "DPI_GAME_APPS",
-        &["game_egg", "game_preternatural", "game_miga"],
+    let sets = monitor_sets(&db);
+    info!(
+        "监控清单已加载：视频 {} 个 [{}]，游戏 {} 个 [{}]，其他 {} 个 [{}]",
+        sets.video.len(),
+        sorted_csv(&sets.video),
+        sets.game.len(),
+        sorted_csv(&sets.game),
+        sets.other.len(),
+        sorted_csv(&sets.other),
     );
 
     // 游戏断断续续：间隔 <= gap 秒视为同一段使用（切场景/重连不算退出）
@@ -285,12 +374,7 @@ pub async fn run_loop() {
         .and_then(|v| v.trim().parse().ok())
         .unwrap_or(120);
 
-    info!(
-        "DPI 数据源已启用：视频类 {} 个 App，游戏类 {} 个 App，断档容忍 {} 秒",
-        video_apps.len(),
-        game_apps.len(),
-        gap
-    );
+    info!("DPI 数据源已启用：断档容忍 {} 秒", gap);
 
     let pool = match MySqlPoolOptions::new()
         .max_connections(2)
@@ -310,8 +394,13 @@ pub async fn run_loop() {
     };
 
     loop {
-        match refresh(&pool, &video_apps, &game_apps, gap).await {
-            Ok(n) => info!("DPI 时长已刷新：{} 台设备", n),
+        let sets = monitor_sets(&db);
+        match refresh(&pool, &sets, gap).await {
+            Ok(n) => {
+                // 首次成功刷新才对外暴露连接池，避免「连不上却显示已连接」
+                let _ = POOL.set(pool.clone());
+                info!("DPI 时长已刷新：{} 台设备", n)
+            }
             Err(e) => warn!("DPI 数据刷新失败（沿用旧缓存/回退原逻辑）：{}", e),
         }
         tokio::time::sleep(Duration::from_secs(REFRESH_SEC)).await;
@@ -320,10 +409,23 @@ pub async fn run_loop() {
 
 async fn refresh(
     pool: &sqlx::MySqlPool,
-    video_apps: &HashSet<String>,
-    game_apps: &HashSet<String>,
+    sets: &MonitorSets,
     gap: i64,
 ) -> anyhow::Result<usize> {
+    let video_apps = &sets.video;
+    let game_apps = &sets.game;
+    let other_apps = &sets.other;
+    let monitored: Vec<String> = sets.all_ids();
+
+    // 全部关掉：清空缓存并保持新鲜，让用量归零而不是回退到旧的 video_windows 计数
+    if monitored.is_empty() {
+        let mut c = CACHE.write().map_err(|_| anyhow::anyhow!("缓存锁中毒"))?;
+        c.data.clear();
+        c.minutes.clear();
+        c.ts = Some(Instant::now());
+        return Ok(0);
+    }
+
     let now = Local::now();
     let day_start = now
         .date_naive()
@@ -334,7 +436,7 @@ async fn refresh(
         .timestamp();
     let now_ts = now.timestamp();
 
-    // 一次把今天所有娱乐类 App 的连接捞出来，按 host 分组算并集
+    // 一次把今天所有监控 App 的连接捞出来，按 host 分组算并集
     let mut qb = sqlx::QueryBuilder::new(
         "SELECT host, app, ts_start, ts_end, up, down FROM access_log WHERE ts_start >= ",
     );
@@ -344,7 +446,7 @@ async fn refresh(
     qb.push(" AND app IN (");
     {
         let mut sep = qb.separated(", ");
-        for a in video_apps.iter().chain(game_apps.iter()) {
+        for a in &monitored {
             sep.push_bind(a.clone());
         }
     }
@@ -363,7 +465,8 @@ async fn refresh(
 
         let is_video = video_apps.contains(&app);
         let is_game = game_apps.contains(&app);
-        if !is_video && !is_game {
+        let is_other = other_apps.contains(&app);
+        if !is_video && !is_game && !is_other {
             continue;
         }
         // 保留实际字节，供锁屏微会话过滤；用量仍按现有区间并集计时。
@@ -384,7 +487,7 @@ async fn refresh(
     qb2.push(" AND app IN (");
     {
         let mut sep = qb2.separated(", ");
-        for app in video_apps.iter().chain(game_apps.iter()) {
+        for app in &monitored {
             sep.push_bind(app.clone());
         }
     }
@@ -446,6 +549,87 @@ async fn refresh(
     c.minutes = minutes;
     c.ts = Some(Instant::now());
     Ok(n)
+}
+
+// ============ 给 API 用的查询（日志页 / 监控开关页） ============
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct AppUsageRow {
+    /// 桶起点（epoch 秒）；discovered_apps 返回 0
+    pub bucket: i64,
+    pub app: String,
+    pub minutes: i64,
+    pub bytes: i64,
+}
+
+/// DPI 连接池是否已建立（未配置 DPI 时为 false）
+pub fn is_ready() -> bool {
+    POOL.get().is_some()
+}
+
+/// 某设备在 [start_ts, end_ts) 内按 bucket_sec 分桶的各 App 用量。
+/// None 表示 DPI 未配置/查询失败，调用方应显式降级而不是当作「没有活动」。
+pub async fn traffic_buckets(
+    host: &str,
+    start_ts: i64,
+    end_ts: i64,
+    bucket_sec: i64,
+) -> Option<Vec<AppUsageRow>> {
+    let pool = POOL.get()?;
+    let rows = sqlx::query(
+        "SELECT CAST(FLOOR(ts / ?) * ? AS SIGNED) AS b, app, COUNT(DISTINCT ts) AS m, \
+                CAST(SUM(up + down) AS SIGNED) AS bytes \
+           FROM traffic_minute \
+          WHERE host = ? AND ts >= ? AND ts < ? \
+          GROUP BY b, app ORDER BY b",
+    )
+    .bind(bucket_sec)
+    .bind(bucket_sec)
+    .bind(host.to_uppercase())
+    .bind(start_ts)
+    .bind(end_ts)
+    .fetch_all(pool)
+    .await
+    .ok()?;
+
+    let mut out = Vec::with_capacity(rows.len());
+    for row in rows {
+        let bucket: i64 = row.try_get("b").ok()?;
+        let app: String = row.try_get("app").ok()?;
+        let minutes: i64 = row.try_get("m").ok()?;
+        let bytes: i64 = row.try_get("bytes").ok()?;
+        if app.is_empty() || minutes <= 0 {
+            continue;
+        }
+        out.push(AppUsageRow { bucket, app, minutes, bytes });
+    }
+    Some(out)
+}
+
+/// since_ts 之后出现过的 App（按流量倒序），用于 web 端发现「还能监控什么」
+pub async fn discovered_apps(since_ts: i64, limit: i64) -> Option<Vec<AppUsageRow>> {
+    let pool = POOL.get()?;
+    let rows = sqlx::query(
+        "SELECT app, COUNT(DISTINCT ts) AS m, CAST(SUM(up + down) AS SIGNED) AS bytes \
+           FROM traffic_minute WHERE ts >= ? GROUP BY app ORDER BY bytes DESC LIMIT ?",
+    )
+    .bind(since_ts)
+    .bind(limit)
+    .fetch_all(pool)
+    .await
+    .ok()?;
+
+    let mut out = Vec::with_capacity(rows.len());
+    for row in rows {
+        let app: String = row.try_get("app").ok()?;
+        let minutes: i64 = row.try_get("m").ok()?;
+        let bytes: i64 = row.try_get("bytes").ok()?;
+        if app.is_empty() {
+            continue;
+        }
+        out.push(AppUsageRow { bucket: 0, app, minutes, bytes });
+    }
+    Some(out)
 }
 
 /// 供测试：直接塞一份数据进缓存

@@ -55,6 +55,16 @@ impl Database {
             );
             CREATE INDEX IF NOT EXISTS idx_vs_mac_date ON video_sessions(mac, date);
 
+            CREATE TABLE IF NOT EXISTS event_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ts TEXT NOT NULL,
+                date TEXT NOT NULL,
+                mac TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                detail TEXT DEFAULT ''
+            );
+            CREATE INDEX IF NOT EXISTS idx_event_mac_date ON event_log(mac, date);
+
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 username TEXT UNIQUE NOT NULL,
@@ -287,6 +297,57 @@ impl Database {
             })
         }).unwrap();
         rows.filter_map(|r| r.ok()).collect()
+    }
+
+    // ============ 事件日志 ============
+
+    /// 记录一条管控/配置事件。调用方负责只在状态真正变化时调用，避免每 30 秒刷一条。
+    pub fn log_event(&self, mac: &str, kind: &str, detail: &str) -> Result<()> {
+        let now = chrono::Local::now();
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "INSERT INTO event_log (ts, date, mac, kind, detail) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                now.format("%Y-%m-%dT%H:%M:%S").to_string(),
+                now.format("%Y-%m-%d").to_string(),
+                mac.to_uppercase(),
+                kind,
+                detail
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// 某设备某天的事件（按时间正序）：(HH:MM:SS, kind, detail)
+    pub fn get_events(&self, mac: &str, date: &str) -> Vec<(String, String, String)> {
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = match conn.prepare(
+            "SELECT ts, kind, detail FROM event_log WHERE mac=?1 AND date=?2 ORDER BY ts",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map(params![mac.to_uppercase(), date], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+            ))
+        });
+        match rows {
+            Ok(rows) => rows
+                .filter_map(|r| r.ok())
+                .map(|(ts, kind, detail)| {
+                    let time = ts
+                        .split('T')
+                        .nth(1)
+                        .map(|s| s.to_string())
+                        .unwrap_or_else(|| ts.clone());
+                    (time, kind, detail)
+                })
+                .collect(),
+            Err(_) => Vec::new(),
+        }
     }
 
     pub fn get_daily_active_minutes(&self, mac: &str, date: &str) -> (i64, i64, i64) {

@@ -3,6 +3,7 @@ import ThemeToggle from "./ThemeToggle";
 
 const NAV = [
   { path: "/", label: "首页", icon: "🏠" },
+  { path: "/logs", label: "日志", icon: "📜" },
   { path: "/points", label: "积分", icon: "⭐" },
   { path: "/settings", label: "设置", icon: "⚙️" },
 ];

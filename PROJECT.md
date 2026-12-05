@@ -48,7 +48,9 @@ kid-control3/
 | 活动检测 | DNS + 带宽双信号判定 | `detector.rs` |
 | DNS 采集 | 从 mosdns 采集 | `dns_collector.rs` |
 | 积分系统 | 申请/兑换/审批/Telegram 通知 | `points.rs` |
-| 定时采集 | 60 秒周期采集 | `collector.rs` |
+| 定时采集 | 60 秒周期采集 | `scheduler/collect.rs` |
+| 监控开关 | web 端控制哪些 App 计入时长（DB config，30 秒生效） | `detector/app_catalog.rs`、`api/monitor.rs` |
+| 活动日志 | 设备 × 时间段在干什么 + 封禁/调时间事件 | `api/data.rs`、`web/.../LogsPage.tsx` |
 
 ## 部署信息
 - 位置：NAS10.1.1.110
@@ -65,10 +67,13 @@ kid-control3/
 5. **积分兑换不生效** — 需用 `get_current_limit` 获取实际限额
 6. **SPA 路由 404** — ServeDir 需添加 SPA fallback
 7. **ip6.arpa 噪声** — 逆向 DNS 查询填满 200 条配额
+8. **监控清单以 DB 为准** — `MONITOR_VIDEO_APPS` / `MONITOR_GAME_APPS` / `MONITOR_OTHER_APPS` 存在 config 表，`DPI_VIDEO_APPS` 等 env 只在键不存在时播种一次；改 env 不会再覆盖 web 开关
+9. **全部关掉监控** — 缓存会被主动清空并保持新鲜，用量归零；不要让它回退到旧的 `video_windows` 计数
+10. **日志页 DPI 降级** — `activity-log` 的 buckets 依赖 DPI 连接池，连不上时前端用 kc3 分钟判定兜底（无字节数）
 
 ## 依赖关系
 - ROS 250（RouterOS）：防火墙操作
-- mosdns：DNS 采集
+- atomdns（141:80，原 mosdns 9099 已撤）：DNS 采集
 - kid-control2：前身项目（Python 版本）
 
 ## 当前状态

@@ -109,3 +109,67 @@ export interface OpResponse {
   ok: boolean;
   message: string;
 }
+
+// ============ 监控开关 ============
+
+export interface MonitorApp {
+  id: string;
+  label: string;
+  category: string; // video | game | other
+  known: boolean;
+  enabled: boolean;
+  minutes: number;
+  mb: number;
+}
+
+export interface MonitorAppsResponse {
+  dpi: boolean;
+  apps: MonitorApp[];
+}
+
+// ============ 活动日志 ============
+
+export interface ActivityBucketApp {
+  id: string;
+  label: string;
+  category: string;
+  monitored: boolean;
+  minutes: number;
+  mb: number;
+}
+
+export interface ActivityBucket {
+  start: string;
+  end: string;
+  minutes: number;
+  mb: number;
+  apps: ActivityBucketApp[];
+}
+
+export interface ActivityWindow {
+  time: string;
+  status: string;
+  type: string;
+  label: string;
+}
+
+export interface ActivityEvent {
+  time: string;
+  kind: string;
+  detail: string;
+}
+
+export interface ActivityLog {
+  mac: string;
+  name: string;
+  date: string;
+  dpi: boolean;
+  summary: {
+    active_min: number;
+    video_min: number;
+    game_min: number;
+  };
+  windows: ActivityWindow[];
+  buckets: ActivityBucket[];
+  events: ActivityEvent[];
+}
