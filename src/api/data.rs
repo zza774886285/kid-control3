@@ -172,6 +172,12 @@ pub async fn get_activity_log(
                     grouped.entry(row.bucket).or_default().push(row);
                 }
                 for (bucket, mut rows) in grouped {
+                    // 规则桶/系统更新类流量（v2_regexp_*、apple、idc_cloud…）不是「在干什么」，直接不展示；
+                    // 整段只剩这类后台流量的桶也一起丢掉
+                    rows.retain(|r| !crate::detector::app_catalog::is_infra(&r.app));
+                    if rows.is_empty() {
+                        continue;
+                    }
                     rows.sort_by(|a, b| b.minutes.cmp(&a.minutes).then(b.bytes.cmp(&a.bytes)));
                     let total_min: i64 = rows.iter().map(|r| r.minutes).sum();
                     let total_bytes: i64 = rows.iter().map(|r| r.bytes).sum();

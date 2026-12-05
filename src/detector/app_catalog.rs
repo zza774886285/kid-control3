@@ -102,7 +102,10 @@ const INFRA_PREFIXES: &[&str] = &[
     "dns", "connectivity", "http", "tcp", "udp", "icmp", "quic", "ssl", "tls",
     "other", "unknown", "tencent_cloud", "ali_", "huawei_", "volcengine", "docker",
     "dev_mirrors", "wangsu", "ai_proxy", "vpn", "proxy", "ipv6", "ntp", "stun",
-    "mqtt", "bittorrent",
+    "mqtt", "bittorrent", "app_store", "chrome_", "ads", "doh", "cloudflare",
+    "fastly", "baishan", "aliyun", "google", "github", "microsoft", "icloud",
+    "tplink", "homeassistant", "moviepilot", "copilot", "tencent_map", "akamai",
+    "gstatic",
 ];
 
 pub fn is_infra(app: &str) -> bool {

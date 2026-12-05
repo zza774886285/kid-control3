@@ -18,6 +18,13 @@ const EVENT_META: Record<string, { icon: string; text: string; color: string }> 
   adjust: { icon: "⏱️", text: "调整时间", color: "#60a5fa" },
 };
 
+/** 小流量按 KB 显示，避免一片 0 MB */
+function fmtMb(mb: number) {
+  if (!mb || mb <= 0) return "0 MB";
+  if (mb < 1) return `${Math.max(1, Math.round(mb * 1024))} KB`;
+  return `${mb} MB`;
+}
+
 function today() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -227,7 +234,7 @@ export default function LogsPage() {
           {Array.from({ length: 144 }).map((_, i) => {
             const b = bucketBySlot.get(i);
             const title = b
-              ? `${b.start}-${b.end} ${b.minutes} 分钟 / ${b.mb} MB｜${(b.apps || [])
+              ? `${b.start}-${b.end} ${b.minutes} 分钟 / ${fmtMb(b.mb)}｜${(b.apps || [])
                   .slice(0, 3)
                   .map((a) => `${a.label}${a.monitored ? "" : "(未监控)"} ${a.minutes}分`)
                   .join("，")}`
@@ -281,7 +288,7 @@ export default function LogsPage() {
               >
                 <div className="flex items-center gap-2 mb-1.5">
                   <span className="text-xs font-mono" style={{ color: "var(--t2)" }}>{b.start}–{b.end}</span>
-                  <span className="text-[11px]" style={{ color: "var(--t3)" }}>{b.minutes} 分钟 · {b.mb} MB</span>
+                  <span className="text-[11px]" style={{ color: "var(--t3)" }}>{b.minutes} 分钟 · {fmtMb(b.mb)}</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {(b.apps || []).map((a) => {
