@@ -71,13 +71,33 @@ kid-control3/
 9. **全部关掉监控** — 缓存会被主动清空并保持新鲜，用量归零；不要让它回退到旧的 `video_windows` 计数
 10. **日志页 DPI 降级** — `activity-log` 的 buckets 依赖 DPI 连接池，连不上时前端用 kc3 分钟判定兜底（无字节数）
 
+## 双后端（2026-12）
+
+`src/router/mod.rs` 用 enum dispatch 包住两套实现，调用点只认 `RouterClient`。
+
+| 能力 | ros | ikuai |
+|------|-----|-------|
+| 断网 | address-list 加 IP + IPv6 family 规则切 disabled | MAC 访问控制黑名单（一条覆盖 IPv4+IPv6） |
+| 状态查询 | address-list 条数 | mac-rules 的 enabled |
+| MAC→IP | `/ip/arp` | `/network/dhcp/static` + `/network/dhcp/clients` |
+| 连接明细 | `/ip/firewall/connection` | 暂无（返回空，判定回退 DNS 信号） |
+
+环境变量：`ROUTER_BACKEND=ros|ikuai`，ikuai 需要 `IKUA_BASE_URL`（必须 https）+ `IKUA_TOKEN`。
+
+**回退 ROS**：`.env` 把 `ROUTER_BACKEND` 改回 `ros`、填好 `ROS_*`，重建容器。ROS 实现原样保留，不用换镜像。
+
+爱快侧实测结论（2026-12-18，小米音箱 + 周芓翕平板）：
+- MAC 黑名单 `enabled=yes` 后外网流量降 99.9%，**IPv6 同样被拦**，内网通信保留
+- 规则 1~2 秒生效，撤销同样快；新建用 POST，改状态用 PUT（body 带 id），删除用带 id 的 DELETE
+- 爱快 `client-app-protocols` 不支持 IPv6 参数，v6 只有总量没有 App 明细
+
 ## 依赖关系
-- ROS 250（RouterOS）：防火墙操作
+- 路由后端二选一（`ROUTER_BACKEND`）：`ros` → ROS 250（RouterOS）REST API；`ikuai` → 爱快 REST v4.0
 - atomdns（141:80，原 mosdns 9099 已撤）：DNS 采集
 - kid-control2：前身项目（Python 版本）
 
 ## 当前状态
-- 最后更新：2026-09
+- 最后更新：2026-12
 - 稳定性：开发中（已修复 10 个 bug，编译通过）
-- 未解决问题：积分系统 Telegram 通知需 .env 配置
+- 未解决问题：积分系统 Telegram 通知需 .env 配置；爱快后端暂无连接明细，用量统计仍靠 DNS 兜底
 - 备注：Rust 版本性能更好，但开发迭代速度慢于 Python

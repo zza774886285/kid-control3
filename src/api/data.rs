@@ -5,7 +5,7 @@ use crate::AppState;
 
 pub async fn collect_api_data(state: &AppState) -> Result<Value, String> {
     let tablets = state.config.get_tablets();
-    let mac_ip = crate::ros::arp::get_mac_ip_map(&state.ros).await;
+    let mac_ip = state.router.mac_ip_map().await;
     let today = chrono::Local::now().format("%Y-%m-%d").to_string();
 
     let mut devices = Vec::new();
@@ -46,6 +46,7 @@ pub async fn collect_api_data(state: &AppState) -> Result<Value, String> {
         "devices": devices,
         "config": config,
         "video_windows": all_windows,
+        "backend": state.router.name(),
     }))
 }
 

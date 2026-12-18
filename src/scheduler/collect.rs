@@ -4,11 +4,7 @@ use std::path::PathBuf;
 use chrono::Timelike;
 use tracing::{info, error, debug, warn};
 use tokio::sync::RwLock;
-use crate::ros::RosClient;
-use crate::ros::arp::get_mac_ip_map;
-use crate::ros::connections::get_device_connections;
-use crate::ros::firewall as fw;
-use crate::ros::ipv6;
+use crate::router::RouterClient;
 use crate::detector::activity::ActivityDetector;
 use crate::detector::dns_collector::DnsCollector;
 use crate::detector::ip_registry::GameIpRegistry;
@@ -61,7 +57,7 @@ async fn persist_block_state(config: &ConfigManager, mac_upper: &str) {
 
 /// 统一封禁：IPv4 address-list + IPv6 filter 规则（带状态缓存）
 async fn block(
-    ros: &RosClient,
+    router: &RouterClient,
     ip: &str,
     ipv6_comment: &str,
     list_name: &str,
@@ -74,14 +70,8 @@ async fn block(
     }
     drop(cache);
 
-    let ipv4_ok = fw::block_ip(ros, ip, list_name).await;
-    let ipv6_ok = if ipv6_comment.is_empty() {
-        true
-    } else {
-        ipv6::block_ipv6(ros, ipv6_comment).await
-    };
-    if !ipv4_ok || !ipv6_ok {
-        warn!("封禁操作未完成 {} (ipv4_ok={}, ipv6_ok={})", cache_key, ipv4_ok, ipv6_ok);
+    if !router.block(cache_key, ip, ipv6_comment, list_name).await {
+        warn!("封禁操作未完成 {}", cache_key);
         return false;
     }
     FW_STATE.write().await.insert(cache_key.to_string(), true);
@@ -90,7 +80,7 @@ async fn block(
 
 /// 统一解封：IPv4 address-list + IPv6 filter 规则（带状态缓存）
 async fn unblock(
-    ros: &RosClient,
+    router: &RouterClient,
     ip: &str,
     ipv6_comment: &str,
     list_name: &str,
@@ -103,14 +93,8 @@ async fn unblock(
     }
     drop(cache);
 
-    let ipv4_ok = fw::unblock_ip(ros, ip, list_name).await;
-    let ipv6_ok = if ipv6_comment.is_empty() {
-        true
-    } else {
-        ipv6::unblock_ipv6(ros, ipv6_comment).await
-    };
-    if !ipv4_ok || !ipv6_ok {
-        warn!("解封操作未完成 {} (ipv4_ok={}, ipv6_ok={})", cache_key, ipv4_ok, ipv6_ok);
+    if !router.unblock(cache_key, ip, ipv6_comment, list_name).await {
+        warn!("解封操作未完成 {}", cache_key);
         return false;
     }
     FW_STATE.write().await.insert(cache_key.to_string(), false);
@@ -124,7 +108,7 @@ async fn read_block_state(mac_upper: &str) -> bool {
 /// 按当前配置对单台设备判定并立即应用封禁/解封，返回原因。
 /// 只有「封禁状态真的翻转」时才写 event_log，避免 30 秒一轮刷出重复事件。
 pub async fn apply_device(
-    ros: &RosClient,
+    router: &RouterClient,
     config: &ConfigManager,
     db: &Database,
     mac_upper: &str,
@@ -134,7 +118,7 @@ pub async fn apply_device(
     block_list: &str,
 ) -> &'static str {
     let was_blocked = read_block_state(mac_upper).await;
-    let reason = apply_device_inner(ros, config, db, mac_upper, name, ip, ipv6_comment, block_list).await;
+    let reason = apply_device_inner(router, config, db, mac_upper, name, ip, ipv6_comment, block_list).await;
     let now_blocked = read_block_state(mac_upper).await;
     if was_blocked != now_blocked {
         let kind = if now_blocked { "block" } else { "release" };
@@ -146,7 +130,7 @@ pub async fn apply_device(
 }
 
 async fn apply_device_inner(
-    ros: &RosClient,
+    router: &RouterClient,
     config: &ConfigManager,
     db: &Database,
     mac_upper: &str,
@@ -165,7 +149,7 @@ async fn apply_device_inner(
         crate::scheduler::usage::effective_minutes(db, config, mac_upper, &today);
     if paused {
         info!("  {}: 大人模式 → 放行", name);
-        if unblock(ros, ip, ipv6_comment, block_list, mac_upper).await {
+        if unblock(router, ip, ipv6_comment, block_list, mac_upper).await {
             persist_block_state(config, mac_upper).await;
         }
         return "大人模式 → 放行";
@@ -176,7 +160,7 @@ async fn apply_device_inner(
         .map(|v| v == "true");
     if switch_enabled == Some(false) {
         info!("  {}: 开关关闭 → 封禁", name);
-        if block(ros, ip, ipv6_comment, block_list, mac_upper).await {
+        if block(router, ip, ipv6_comment, block_list, mac_upper).await {
             persist_block_state(config, mac_upper).await;
         }
         return "开关关闭 → 封禁";
@@ -187,7 +171,7 @@ async fn apply_device_inner(
         let usage_sec = active_min * 60;
         if usage_sec >= limit_sec {
             info!("  {}: 超限 ({}s >= {}s) → 封禁", name, usage_sec, limit_sec);
-            if block(ros, ip, ipv6_comment, block_list, mac_upper).await {
+            if block(router, ip, ipv6_comment, block_list, mac_upper).await {
                 persist_block_state(config, mac_upper).await;
             }
             return "超限 → 封禁";
@@ -195,7 +179,7 @@ async fn apply_device_inner(
     }
 
     info!("  {}: 放行", name);
-    if unblock(ros, ip, ipv6_comment, block_list, mac_upper).await {
+    if unblock(router, ip, ipv6_comment, block_list, mac_upper).await {
         persist_block_state(config, mac_upper).await;
     }
     "放行"
@@ -203,7 +187,7 @@ async fn apply_device_inner(
 
 /// API 用：按 MAC 立即重新判定并应用（找不到设备或 IP 为空则记 debug 日志并返回）
 pub async fn apply_now(
-    ros: &RosClient,
+    router: &RouterClient,
     config: &ConfigManager,
     db: &Arc<Database>,
     mac_upper: &str,
@@ -215,7 +199,7 @@ pub async fn apply_now(
     };
 
     let ip = if tablet.ip.is_empty() {
-        get_mac_ip_map(ros).await.get(mac_upper).cloned().unwrap_or_default()
+        router.mac_ip_map().await.get(mac_upper).cloned().unwrap_or_default()
     } else {
         tablet.ip.clone()
     };
@@ -226,7 +210,7 @@ pub async fn apply_now(
 
     let block_list = config.get("BLOCK_LIST").unwrap_or_else(|| "block-tablet".to_string());
     apply_device(
-        ros,
+        router,
         config,
         db.as_ref(),
         mac_upper,
@@ -239,7 +223,7 @@ pub async fn apply_now(
 }
 
 pub async fn run_control_cycle(
-    ros: &RosClient,
+    router: &RouterClient,
     config: &ConfigManager,
     db: &Arc<Database>,
     detector: &ActivityDetector,
@@ -253,7 +237,7 @@ pub async fn run_control_cycle(
 
     // 只有当某个设备 IP 为空时才查 ARP（通常 IP 已在配置中固定，跳过查询）
     let need_arp = tablets.values().any(|t| t.ip.is_empty());
-    let mac_ip = if need_arp { get_mac_ip_map(ros).await } else { HashMap::new() };
+    let mac_ip = if need_arp { router.mac_ip_map().await } else { HashMap::new() };
 
     for (mac, tablet) in &tablets {
         let mac_upper = mac.to_uppercase();
@@ -266,7 +250,7 @@ pub async fn run_control_cycle(
         }
 
         apply_device(
-            ros,
+            router,
             config,
             db.as_ref(),
             &mac_upper,
@@ -290,7 +274,7 @@ fn is_paused(config: &ConfigManager, mac_upper: &str) -> bool {
 }
 
 pub async fn run_data_collection(
-    ros: &RosClient,
+    router: &RouterClient,
     config: &ConfigManager,
     db: &Arc<Database>,
     http_client: &reqwest::Client,
@@ -315,7 +299,7 @@ pub async fn run_data_collection(
         let dns_domains = dns_collector.fetch_recent_domains(&http_client, &mac_upper, &ip).await;
 
         // 用连接表替代旧的 get_connection_detail_by_ip，同时获取目标 IP 列表
-        let conn_detail = get_device_connections(ros, &ip).await;
+        let conn_detail = router.device_connections(&ip).await;
         let bytes_delta = detector.calc_bytes_delta(&mac_upper, conn_detail.total_bytes);
 
         // 读取 IP 注册表（只读锁，快速释放）

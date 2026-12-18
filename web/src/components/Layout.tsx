@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
 import { Outlet, Link, useLocation } from "react-router-dom";
 import ThemeToggle from "./ThemeToggle";
+import { fetchData } from "../api";
 
 const NAV = [
   { path: "/", label: "首页", icon: "🏠" },
@@ -10,6 +12,13 @@ const NAV = [
 
 export default function Layout() {
   const location = useLocation();
+  const [backend, setBackend] = useState<string>("");
+
+  useEffect(() => {
+    fetchData()
+      .then((data) => setBackend(data.backend || ""))
+      .catch(() => setBackend(""));
+  }, []);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -23,6 +32,19 @@ export default function Layout() {
             <span className="font-semibold" style={{ color: "var(--t1)" }}>
               平板管控
             </span>
+            {backend && (
+              <span
+                className="text-[11px] px-1.5 py-0.5 rounded-md font-medium"
+                style={{
+                  background: "var(--glass)",
+                  border: "1px solid var(--glass-b)",
+                  color: "var(--t3)",
+                }}
+                title="当前路由后端（ROUTER_BACKEND）"
+              >
+                {backend === "ikuai" ? "爱快" : "ROS"}
+              </span>
+            )}
           </div>
 
           <nav

@@ -14,6 +14,7 @@ mod config;
 mod db;
 mod models;
 mod ros;
+mod router;
 mod detector;
 mod scheduler;
 mod api;
@@ -21,7 +22,7 @@ mod telegram;
 
 use config::ConfigManager;
 use db::Database;
-use ros::RosClient;
+use router::RouterClient;
 use detector::activity::ActivityDetector;
 use detector::dns_collector::DnsCollector;
 use detector::ip_registry::GameIpRegistry;
@@ -29,7 +30,7 @@ use detector::ip_registry::GameIpRegistry;
 pub struct AppState {
     pub db: Arc<Database>,
     pub config: ConfigManager,
-    pub ros: RosClient,
+    pub router: RouterClient,
     pub http_client: reqwest::Client,
     pub detector: ActivityDetector,
     pub dns_collector: DnsCollector,
@@ -60,10 +61,6 @@ async fn main() {
     dotenvy::dotenv().ok();
 
     let db_path = std::env::var("DB_PATH").unwrap_or_else(|_| "/data/kid-control.db".to_string());
-    let ros_host = std::env::var("ROS_HOST").expect("请设置 ROS_HOST");
-    let ros_port: u16 = std::env::var("ROS_PORT").unwrap_or_else(|_| "80".to_string()).parse().unwrap_or(80);
-    let ros_user = std::env::var("ROS_USER").expect("请设置 ROS_USER");
-    let ros_pass = std::env::var("ROS_PASS").expect("请设置 ROS_PASS");
     let mosdns_url = {
         let raw = std::env::var("MOSDNS_URL").unwrap_or_else(|_| {
             let host = std::env::var("MOSDNS_HOST").unwrap_or_else(|_| "127.0.0.1".to_string());
@@ -78,7 +75,7 @@ async fn main() {
     let db = Arc::new(Database::new(&db_path).expect("数据库初始化失败"));
     let config = ConfigManager::new(db.clone());
     scheduler::collect::load_block_states(&config).await;
-    let ros = RosClient::new(&ros_host, ros_port, &ros_user, &ros_pass);
+    let router = RouterClient::from_env().expect("路由后端初始化失败");
     let detector = ActivityDetector::new();
     let dns_collector = DnsCollector::new(&mosdns_url);
 
@@ -105,7 +102,7 @@ async fn main() {
     let state = Arc::new(AppState {
         db: db.clone(),
         config,
-        ros,
+        router,
         http_client: reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(10))
             .no_proxy()
@@ -194,7 +191,7 @@ async fn main() {
     tokio::spawn(async move {
         loop {
             scheduler::collect::run_data_collection(
-                &state_clone.ros, &state_clone.config, &state_clone.db,
+                &state_clone.router, &state_clone.config, &state_clone.db,
                 &state_clone.http_client, &state_clone.detector, &state_clone.dns_collector,
                 &state_clone.ip_registry, &state_clone.registry_path,
             ).await;
@@ -210,7 +207,7 @@ async fn main() {
     tokio::spawn(async move {
         loop {
             scheduler::collect::run_control_cycle(
-                &state_clone.ros, &state_clone.config, &state_clone.db,
+                &state_clone.router, &state_clone.config, &state_clone.db,
                 &state_clone.detector, &state_clone.dns_collector,
             ).await;
             tokio::time::sleep(std::time::Duration::from_secs(30)).await;

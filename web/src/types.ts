@@ -22,6 +22,8 @@ export interface UserData {
   devices: Device[];
   config: Record<string, string>;
   video_windows: VideoWindow[];
+  /** 当前路由后端：ros / ikuai */
+  backend?: string;
 }
 
 export interface ControlStatus {

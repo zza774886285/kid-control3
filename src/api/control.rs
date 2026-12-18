@@ -3,7 +3,6 @@ use axum::{Json, extract::State};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use crate::AppState;
-use crate::ros::firewall as fw;
 use crate::scheduler::collect::apply_now;
 
 #[derive(Deserialize)]
@@ -54,7 +53,7 @@ pub async fn kid_adjust(
 
     match result {
         Ok(limit_sec) => {
-            apply_now(&state.ros, &state.config, &state.db, &mac_upper).await;
+            apply_now(&state.router, &state.config, &state.db, &mac_upper).await;
             let remain_min = ((limit_sec - usage_sec) / 60).max(0);
             let detail = match req.set_remaining_min {
                 Some(mins) => format!("设定剩余 {} 分钟（→ 剩余 {} 分钟）", mins.max(0), remain_min),
@@ -80,7 +79,7 @@ pub async fn switch_device(
     let val = if req.enabled { "true" } else { "false" };
     match state.config.set(&key, val) {
         Ok(()) => {
-            apply_now(&state.ros, &state.config, &state.db, &mac_upper).await;
+            apply_now(&state.router, &state.config, &state.db, &mac_upper).await;
             let _ = state.db.log_event(
                 &mac_upper,
                 if req.enabled { "switch_on" } else { "switch_off" },
@@ -101,7 +100,7 @@ pub async fn pause_device(
     let val = if req.paused { "true" } else { "false" };
     match state.config.set(&key, val) {
         Ok(()) => {
-            apply_now(&state.ros, &state.config, &state.db, &mac_upper).await;
+            apply_now(&state.router, &state.config, &state.db, &mac_upper).await;
             let _ = state.db.log_event(
                 &mac_upper,
                 if req.paused { "pause" } else { "unpause" },
@@ -115,7 +114,7 @@ pub async fn pause_device(
 
 pub async fn get_control_status(State(state): State<Arc<AppState>>) -> Json<Value> {
     let tablets = state.config.get_tablets();
-    let mac_ip = crate::ros::arp::get_mac_ip_map(&state.ros).await;
+    let mac_ip = state.router.mac_ip_map().await;
     let today = chrono::Local::now().format("%Y-%m-%d").to_string();
 
     let mut statuses = Vec::new();
@@ -133,8 +132,7 @@ pub async fn get_control_status(State(state): State<Arc<AppState>>) -> Json<Valu
         let limit_sec = state.config.get_current_limit(&mac_upper);
         let block_list = state.config.get("BLOCK_LIST").unwrap_or_else(|| "block-tablet".to_string());
         let blocked = if online {
-            let count = fw::get_address_list_count(&state.ros, &block_list, &ip).await;
-            count > 0
+            state.router.is_blocked(&mac_upper, &ip, &block_list).await
         } else { false };
 
         statuses.push(json!({
