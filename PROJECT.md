@@ -90,6 +90,16 @@ kid-control3/
 - MAC 黑名单 `enabled=yes` 后外网流量降 99.9%，**IPv6 同样被拦**，内网通信保留
 - 规则 1~2 秒生效，撤销同样快；新建用 POST，改状态用 PUT（body 带 id），删除用带 id 的 DELETE
 - 爱快 `client-app-protocols` 不支持 IPv6 参数，v6 只有总量没有 App 明细
+- **DHCPv6 访问控制拦不住 SLAAC**：`network/dhcp6/access-control`（黑名单按 MAC）加了规则后平板照样拿 v6 地址、照样有流量，所以“封 v6 逼走 v4”这条路走不通，别在这上面花时间
+
+## 用量数据源（2026-12）
+
+`src/detector/ikuai_usage.rs` 替代 ROS-DPI 的 MySQL：
+- 每 60 秒调 `/monitoring/clients/app-protocols/load?ip=&mac=` 拿当天各 App 累计字节
+- 单 App 增量 ≥ 30KB 视为在用，把上一轮到本轮之间的分钟标记成对应类别，最多回填 3 分钟（爱快统计有 1~2 分钟延迟）
+- 中文 App 名按关键词映射回 rosdpi id，仍受 `MONITOR_VIDEO_APPS` 等开关约束
+- `db.get_daily_active_minutes` 顺序：爱快增量 → DPI MySQL → video_windows(DNS)
+- 局限：爱快只对 IPv4 终端给 App 明细，设备若只有 v6 流量，这一层取不到数据会自动回退 DNS 计数
 
 ## 依赖关系
 - 路由后端二选一（`ROUTER_BACKEND`）：`ros` → ROS 250（RouterOS）REST API；`ikuai` → 爱快 REST v4.0
