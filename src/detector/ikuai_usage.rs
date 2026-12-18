@@ -80,9 +80,14 @@ static READY: AtomicBool = AtomicBool::new(false);
 static HAD_DATA: AtomicBool = AtomicBool::new(false);
 
 /// 中文 App 名关键词 → (类别, rosdpi app id)，顺序即优先级（游戏先于视频）
+///
+/// 注意爱快对游戏流量的分类是「厂商通用协议 + 具体 App 并存」：
+/// 超自然行动组的 375MB 主力流量挂在「巨人网络通用协议」下，只有几十 KB 落到
+/// 「超自然行动组」这个具体名字上。所以厂商名也必须映射，否则整局游戏统计不到。
 const APP_RULES: &[(&str, Kind, &str)] = &[
     ("蛋仔", Kind::Game, "game_egg"),
     ("超自然", Kind::Game, "game_preternatural"),
+    ("巨人网络", Kind::Game, "game_preternatural"),
     ("米加", Kind::Game, "game_miga"),
     ("王者", Kind::Game, "game_wzry"),
     ("和平精英", Kind::Game, "game_pubg"),
@@ -280,6 +285,12 @@ mod tests {
         assert_eq!(classify("超自然行动组"), Some((Kind::Game, "game_preternatural")));
         assert_eq!(classify("小红书"), Some((Kind::Video, "xiaohongshu")));
         assert_eq!(classify("腾讯视频"), Some((Kind::Video, "tencent_video")));
+    }
+
+    #[test]
+    fn classify_maps_publisher_protocol_to_game() {
+        // 超自然行动组的主力流量在「巨人网络通用协议」下，不能漏
+        assert_eq!(classify("巨人网络通用协议"), Some((Kind::Game, "game_preternatural")));
     }
 
     #[test]
