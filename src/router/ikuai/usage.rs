@@ -16,9 +16,12 @@ pub async fn app_traffic(client: &IkuaiClient, ip: &str, mac: &str) -> Vec<(Stri
     if ip.is_empty() || mac.is_empty() {
         return vec![];
     }
+    // 爱快的 MAC 参数区分大小写：大写 MAC 会返回 code=0 但 data 为空，必须小写
     let path = format!(
         "/monitoring/clients/app-protocols/load?ip={}&mac={}&page_size={}",
-        ip, mac, PAGE_SIZE
+        ip,
+        mac.trim().to_lowercase(),
+        PAGE_SIZE
     );
     let Some(value) = client.get(&path).await else {
         return vec![];

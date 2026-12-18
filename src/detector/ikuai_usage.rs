@@ -76,6 +76,8 @@ impl Snapshot {
 
 static SNAP: Lazy<RwLock<Snapshot>> = Lazy::new(|| RwLock::new(Snapshot::new()));
 static READY: AtomicBool = AtomicBool::new(false);
+/// 上一轮是否取到过数据，用于把「突然拿不到」的告警只打一次，避免每分钟刷屏
+static HAD_DATA: AtomicBool = AtomicBool::new(false);
 
 /// 中文 App 名关键词 → (类别, rosdpi app id)，顺序即优先级（游戏先于视频）
 const APP_RULES: &[(&str, Kind, &str)] = &[
@@ -253,13 +255,18 @@ async fn sample_once(db: &std::sync::Arc<Database>, router: &RouterClient) {
     }
 
     if touched {
+        if !HAD_DATA.swap(true, Ordering::Relaxed) {
+            info!("爱快用量采集：已取到设备 App 流量数据");
+        }
         if let Ok(mut snap) = SNAP.write() {
             snap.last_sample_ts = Local::now().timestamp();
             snap.ensure_day(today);
         }
         READY.store(true, Ordering::Relaxed);
+    } else if HAD_DATA.swap(false, Ordering::Relaxed) {
+        warn!("爱快用量采集：本轮没有取到任何设备的 App 流量数据（设备可能离线）");
     } else {
-        warn!("爱快用量采集：本轮没有取到任何设备的 App 流量数据");
+        debug!("爱快用量采集：本轮仍无数据");
     }
 }
 
