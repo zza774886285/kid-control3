@@ -3,5 +3,6 @@
 pub mod client;
 pub mod clients;
 pub mod mac;
+pub mod usage;
 
 pub use client::IkuaiClient;

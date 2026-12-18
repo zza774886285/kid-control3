@@ -127,4 +127,13 @@ impl RouterClient {
             },
         }
     }
+
+    /// 按终端取当天各 App 的累计字节（爱快 L7 统计）。
+    /// ROS 后端没有等价来源，返回空 vec，用量由 DPI MySQL 那条路负责。
+    pub async fn app_traffic(&self, ip: &str, mac: &str) -> Vec<(String, i64)> {
+        match self {
+            Self::Ros(_) => vec![],
+            Self::Ikuai(client) => ikuai::usage::app_traffic(client, ip, mac).await,
+        }
+    }
 }

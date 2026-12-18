@@ -30,7 +30,7 @@ use detector::ip_registry::GameIpRegistry;
 pub struct AppState {
     pub db: Arc<Database>,
     pub config: ConfigManager,
-    pub router: RouterClient,
+    pub router: Arc<RouterClient>,
     pub http_client: reqwest::Client,
     pub detector: ActivityDetector,
     pub dns_collector: DnsCollector,
@@ -75,7 +75,7 @@ async fn main() {
     let db = Arc::new(Database::new(&db_path).expect("数据库初始化失败"));
     let config = ConfigManager::new(db.clone());
     scheduler::collect::load_block_states(&config).await;
-    let router = RouterClient::from_env().expect("路由后端初始化失败");
+    let router = Arc::new(RouterClient::from_env().expect("路由后端初始化失败"));
     let detector = ActivityDetector::new();
     let dns_collector = DnsCollector::new(&mosdns_url);
 
@@ -102,7 +102,7 @@ async fn main() {
     let state = Arc::new(AppState {
         db: db.clone(),
         config,
-        router,
+        router: router.clone(),
         http_client: reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(10))
             .no_proxy()
@@ -124,6 +124,13 @@ async fn main() {
     let dpi_db = db.clone();
     tokio::spawn(async move {
         detector::dpi_source::run_loop(dpi_db).await;
+    });
+
+    // 爱快用量采集（App 累计字节增量）：只在 ikuai 后端生效
+    let usage_db = db.clone();
+    let usage_router = router.clone();
+    tokio::spawn(async move {
+        detector::ikuai_usage::run_loop(usage_db, usage_router).await;
     });
 
     // Admin API 路由（管理端）

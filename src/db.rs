@@ -355,6 +355,11 @@ impl Database {
         // DPI 未配置 / 数据过期 / 查询失败时 cached() 返回 None，自动回退到 video_windows 计数
         let today = chrono::Local::now().format("%Y-%m-%d").to_string();
         if date == today {
+            // 爱快后端：按 App 累计字节增量统计（无 MySQL 依赖）
+            if let Some(v) = crate::detector::ikuai_usage::cached(mac) {
+                return v;
+            }
+            // ROS 后端：DPI 的连接级区间并集（更准，尤其长连接）
             if let Some(v) = crate::detector::dpi_source::cached(mac) {
                 return v;
             }

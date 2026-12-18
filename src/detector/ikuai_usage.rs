@@ -1,0 +1,291 @@
+//! 爱快 App 流量增量采集：替代 ROS-DPI 的 MySQL 数据源，给 `get_daily_active_minutes` 用。
+//!
+//! 爱快只给「当天各 App 累计字节」，没有连接级时间戳，所以做法是采样求增量：
+//! - 每 60 秒对每台孩子设备拉一次 app-protocols 累计值
+//! - 与上一轮快照比较，单 App 增量 ≥ `MIN_DELTA_BYTES` 认为这段时间在用它
+//! - 把「上一轮所在分钟 → 本轮所在分钟」之间的分钟都标记成该 App 的类别，
+//!   最多回填 `MAX_BACKFILL_MIN` 分钟（爱快统计有 1~2 分钟延迟，不回填会漏掉近段）
+//! - 当天分钟集合去重后分别统计 active / video / game
+//!
+//! App 归属按中文名关键词映射到 rosdpi 的 app id，再受 web 端监控开关
+//! （`MONITOR_VIDEO_APPS` 等）约束，保持与 ROS 时代的统计口径一致。
+
+use std::collections::HashMap;
+use std::sync::RwLock;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+use chrono::{Local, NaiveDate};
+use once_cell::sync::Lazy;
+use tracing::{debug, info, warn};
+
+use crate::db::Database;
+use crate::router::RouterClient;
+
+/// 采样间隔（秒）。爱快统计刷新慢，60 秒采样配 3 分钟回填足够覆盖。
+const SAMPLE_SEC: u64 = 60;
+/// 单 App 一轮增量低于这个值视为后台心跳，不计入使用
+const MIN_DELTA_BYTES: i64 = 30_000;
+/// 增量回填的最大分钟数，防止长时间停摆后一次性补记一大段
+const MAX_BACKFILL_MIN: i64 = 3;
+/// 单轮增量超过这个值视为计数器重置（次日归零 / 路由器重启），只记当前分钟
+const RESET_DELTA_BYTES: i64 = 5 * 1024 * 1024 * 1024;
+/// 缓存超过这个秒数没更新，视为不可用，回退 video_windows
+const STALE_SEC: i64 = 300;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Kind {
+    Video,
+    Game,
+    Other,
+}
+
+struct Snapshot {
+    day: NaiveDate,
+    /// 上一轮采样所在分钟（epoch / 60）
+    last_minute: i64,
+    /// 上一轮采样时刻（epoch 秒），用于新鲜度判断
+    last_sample_ts: i64,
+    /// mac(大写) -> app 名 -> 当天累计字节
+    totals: HashMap<String, HashMap<String, i64>>,
+    /// mac(大写) -> 分钟 -> 类别
+    minutes: HashMap<String, HashMap<i64, Kind>>,
+}
+
+impl Snapshot {
+    fn new() -> Self {
+        Self {
+            day: Local::now().date_naive(),
+            last_minute: 0,
+            last_sample_ts: 0,
+            totals: HashMap::new(),
+            minutes: HashMap::new(),
+        }
+    }
+
+    fn ensure_day(&mut self, today: NaiveDate) {
+        if self.day != today {
+            info!("爱快用量采集：跨天重置（{} → {}）", self.day, today);
+            self.day = today;
+            self.totals.clear();
+            self.minutes.clear();
+            self.last_minute = 0;
+        }
+    }
+}
+
+static SNAP: Lazy<RwLock<Snapshot>> = Lazy::new(|| RwLock::new(Snapshot::new()));
+static READY: AtomicBool = AtomicBool::new(false);
+
+/// 中文 App 名关键词 → (类别, rosdpi app id)，顺序即优先级（游戏先于视频）
+const APP_RULES: &[(&str, Kind, &str)] = &[
+    ("蛋仔", Kind::Game, "game_egg"),
+    ("超自然", Kind::Game, "game_preternatural"),
+    ("米加", Kind::Game, "game_miga"),
+    ("王者", Kind::Game, "game_wzry"),
+    ("和平精英", Kind::Game, "game_pubg"),
+    ("原神", Kind::Game, "game_genshin"),
+    ("迷你世界", Kind::Game, "game_mini"),
+    ("小红书", Kind::Video, "xiaohongshu"),
+    ("腾讯视频", Kind::Video, "tencent_video"),
+    ("红果", Kind::Video, "hongguo"),
+    ("抖音", Kind::Video, "douyin"),
+    ("快手", Kind::Video, "kuaishou"),
+    ("哔哩哔哩", Kind::Video, "bilibili"),
+    ("哔哩", Kind::Video, "bilibili"),
+    ("爱奇艺", Kind::Video, "iqiyi"),
+    ("优酷", Kind::Video, "youku"),
+    ("芒果", Kind::Video, "mango_tv"),
+];
+
+/// 按名字关键词归类，未命中返回 None（背景协议不参与统计）
+fn classify(appname: &str) -> Option<(Kind, &'static str)> {
+    APP_RULES
+        .iter()
+        .find(|(kw, _, _)| appname.contains(kw))
+        .map(|(_, kind, id)| (*kind, *id))
+}
+
+/// 供 `db.rs` 读取当天用量，语义与 `dpi_source::cached` 一致。
+/// 数据过期、未启动或当天没记录时返回 None，调用方回退 video_windows。
+pub fn cached(mac: &str) -> Option<(i64, i64, i64)> {
+    if !READY.load(Ordering::Relaxed) {
+        return None;
+    }
+    let snap = SNAP.read().ok()?;
+    let today = Local::now().date_naive();
+    if snap.day != today {
+        return None;
+    }
+    if snap.last_sample_ts == 0 || Local::now().timestamp() - snap.last_sample_ts > STALE_SEC {
+        return None;
+    }
+    let minutes = snap.minutes.get(&mac.to_uppercase())?;
+    if minutes.is_empty() {
+        return None;
+    }
+
+    let mut active = 0i64;
+    let mut video = 0i64;
+    let mut game = 0i64;
+    for kind in minutes.values() {
+        active += 1;
+        match kind {
+            Kind::Video => video += 1,
+            Kind::Game => game += 1,
+            Kind::Other => {}
+        }
+    }
+    Some((active, video, game))
+}
+
+/// 后台采样循环。只在爱快后端启动。
+pub async fn run_loop(db: std::sync::Arc<Database>, router: std::sync::Arc<RouterClient>) {
+    if router.name() != "ikuai" {
+        info!("爱快用量采集：当前后端是 {}，不启动", router.name());
+        return;
+    }
+    info!("爱快用量采集：启动，采样间隔 {} 秒", SAMPLE_SEC);
+
+    let mut ticker = tokio::time::interval(Duration::from_secs(SAMPLE_SEC));
+    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+
+    loop {
+        ticker.tick().await;
+        sample_once(&db, &router).await;
+    }
+}
+
+async fn sample_once(db: &std::sync::Arc<Database>, router: &RouterClient) {
+    let tablets = crate::config::ConfigManager::new(db.clone()).get_tablets();
+    if tablets.is_empty() {
+        debug!("爱快用量采集：没有配置设备，跳过");
+        return;
+    }
+    let monitor = crate::detector::dpi_source::monitor_sets(db.as_ref());
+    let now = Local::now();
+    let minute = now.timestamp() / 60;
+    let today = now.date_naive();
+
+    // 设备 IP 为空时补一次映射
+    let need_map = tablets.values().any(|t| t.ip.is_empty());
+    let mac_ip = if need_map { router.mac_ip_map().await } else { HashMap::new() };
+
+    let mut touched = false;
+    for (mac, tablet) in &tablets {
+        let mac_upper = mac.to_uppercase();
+        let ip = if tablet.ip.is_empty() {
+            mac_ip.get(&mac_upper).cloned().unwrap_or_default()
+        } else {
+            tablet.ip.clone()
+        };
+        if ip.is_empty() {
+            continue;
+        }
+        let apps = router.app_traffic(&ip, &mac_upper).await;
+        if apps.is_empty() {
+            continue;
+        }
+        touched = true;
+
+        let mut snap = match SNAP.write() {
+            Ok(g) => g,
+            Err(e) => {
+                warn!("爱快用量采集：锁中毒，本轮跳过 ({})", e);
+                return;
+            }
+        };
+        snap.ensure_day(today);
+
+        let backfill_to = minute;
+        let backfill_from = if snap.last_minute == 0 {
+            minute
+        } else {
+            snap.last_minute + 1
+        };
+        let backfill_from = backfill_from.max(minute - MAX_BACKFILL_MIN);
+
+        let prev_totals = snap.totals.get(&mac_upper).cloned().unwrap_or_default();
+        let mut next_totals: HashMap<String, i64> = HashMap::with_capacity(apps.len());
+        let mut hits: Vec<Kind> = Vec::new();
+        for (appname, total) in &apps {
+            next_totals.insert(appname.clone(), *total);
+            let prev = prev_totals.get(appname).copied().unwrap_or(0);
+            let delta = *total - prev;
+            if delta < MIN_DELTA_BYTES || delta > RESET_DELTA_BYTES {
+                continue;
+            }
+            let Some((kind, app_id)) = classify(appname) else {
+                continue;
+            };
+            let monitored = match kind {
+                Kind::Video => monitor.video.contains(app_id),
+                Kind::Game => monitor.game.contains(app_id),
+                Kind::Other => monitor.other.contains(app_id),
+            };
+            if !monitored {
+                continue;
+            }
+            hits.push(kind);
+        }
+
+        {
+            let entry = snap.totals.entry(mac_upper.clone()).or_default();
+            for (appname, total) in next_totals {
+                entry.insert(appname, total);
+            }
+        }
+
+        // 本轮有目标 App 增量 → 把上一轮到本轮之间的分钟都标成该类别
+        if !hits.is_empty() {
+            // 同一分钟多种类别时游戏优先，避免「边看视频边玩」被算成两类
+            let kind = if hits.contains(&Kind::Game) { Kind::Game } else { hits[0] };
+            let slot = snap.minutes.entry(mac_upper.clone()).or_default();
+            for m in backfill_from..=backfill_to {
+                slot.entry(m).or_insert(kind);
+            }
+            debug!(
+                "爱快用量采集：{} 记 {:?}，回填 {}~{} 分钟",
+                tablet.name, kind, backfill_from, backfill_to
+            );
+        }
+        snap.last_minute = minute;
+    }
+
+    if touched {
+        if let Ok(mut snap) = SNAP.write() {
+            snap.last_sample_ts = Local::now().timestamp();
+            snap.ensure_day(today);
+        }
+        READY.store(true, Ordering::Relaxed);
+    } else {
+        warn!("爱快用量采集：本轮没有取到任何设备的 App 流量数据");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn classify_maps_games_before_video() {
+        assert_eq!(classify("蛋仔派对"), Some((Kind::Game, "game_egg")));
+        assert_eq!(classify("超自然行动组"), Some((Kind::Game, "game_preternatural")));
+        assert_eq!(classify("小红书"), Some((Kind::Video, "xiaohongshu")));
+        assert_eq!(classify("腾讯视频"), Some((Kind::Video, "tencent_video")));
+    }
+
+    #[test]
+    fn classify_ignores_background_protocols() {
+        assert_eq!(classify("SSL"), None);
+        assert_eq!(classify("未知协议"), None);
+        assert_eq!(classify("Microsoft通用协议"), None);
+        assert_eq!(classify("ICMP"), None);
+    }
+
+    #[test]
+    fn cached_is_none_before_start() {
+        // 未启动时 READY=false，必须返回 None 让 db.rs 回退
+        assert_eq!(cached("A0:DE:0F:45:2D:39"), None);
+    }
+}
