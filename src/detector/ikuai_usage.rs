@@ -243,8 +243,12 @@ async fn sample_once(db: &std::sync::Arc<Database>, router: &RouterClient) {
             }
         }
 
+        // 首轮只建快照：此时 prev 全为 0，delta 等于当天全部历史流量，
+        // 若照常判定会把白天的用量误记到启动那一刻
+        let first_round = snap.last_minute == 0;
+
         // 本轮有目标 App 增量 → 把上一轮到本轮之间的分钟都标成该类别
-        if !hits.is_empty() {
+        if !first_round && !hits.is_empty() {
             // 同一分钟多种类别时游戏优先，避免「边看视频边玩」被算成两类
             let kind = if hits.contains(&Kind::Game) { Kind::Game } else { hits[0] };
             let slot = snap.minutes.entry(mac_upper.clone()).or_default();
