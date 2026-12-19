@@ -291,6 +291,35 @@ impl Database {
         Ok(changed)
     }
 
+    /// 爱快用量采集落库：某分钟判定为「在用某个 App」时写入。
+    /// 不存在则新建一行，已存在则按优先级升级：BLOCKED 不动、游戏覆盖其他、
+    /// 空/none/other 被具体 App 覆盖，视频之间不互相覆盖。
+    pub fn upsert_activity_minute(
+        &self,
+        mac: &str,
+        date: &str,
+        ts: &str,
+        activity_type: &str,
+    ) -> Result<()> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "INSERT INTO video_windows (ts, date, mac, ip, video_status, activity_type, video_score)
+             VALUES (?1, ?2, ?3, '', 'ACTIVE', ?4, 100)
+             ON CONFLICT(mac, ts) DO UPDATE SET
+               video_status = CASE
+                 WHEN video_windows.video_status = 'BLOCKED' THEN 'BLOCKED'
+                 ELSE 'ACTIVE' END,
+               activity_type = CASE
+                 WHEN video_windows.video_status = 'BLOCKED' THEN video_windows.activity_type
+                 WHEN excluded.activity_type LIKE 'game%' THEN excluded.activity_type
+                 WHEN video_windows.activity_type IN ('none', 'other', '') THEN excluded.activity_type
+                 ELSE video_windows.activity_type END
+             WHERE video_windows.date = excluded.date",
+            params![ts, date, mac, activity_type],
+        )?;
+        Ok(())
+    }
+
     pub fn get_video_windows(&self, mac: &str, date: &str) -> Vec<crate::models::VideoWindow> {
         let conn = self.conn.lock().unwrap();
         let mut stmt = conn.prepare(
@@ -1203,6 +1232,35 @@ mod minute_index_tests {
         assert_eq!(window_minute_index("13:05"), Some(785));
         assert_eq!(window_minute_index("23:59"), Some(1439));
         assert_eq!(window_minute_index("bad"), None);
+    }
+
+    #[test]
+    fn upsert_activity_minute_upgrades_by_priority() {
+        let path = std::env::temp_dir().join(format!("kc3_upsert_{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let db = Database::new(path.to_str().unwrap()).expect("建库");
+
+        // 新建
+        db.upsert_activity_minute("AA:BB", "2026-12-19", "13:05", "xiaohongshu")
+            .expect("写入");
+        let w = db.get_video_windows("AA:BB", "2026-12-19");
+        assert_eq!(w.len(), 1);
+        assert_eq!(w[0].video_status, "ACTIVE");
+        assert_eq!(w[0].activity_type, "xiaohongshu");
+
+        // 游戏覆盖视频
+        db.upsert_activity_minute("AA:BB", "2026-12-19", "13:05", "game_egg")
+            .expect("写入");
+        let w = db.get_video_windows("AA:BB", "2026-12-19");
+        assert_eq!(w[0].activity_type, "game_egg");
+
+        // 视频不覆盖游戏
+        db.upsert_activity_minute("AA:BB", "2026-12-19", "13:05", "hongguo")
+            .expect("写入");
+        let w = db.get_video_windows("AA:BB", "2026-12-19");
+        assert_eq!(w[0].activity_type, "game_egg");
+
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]

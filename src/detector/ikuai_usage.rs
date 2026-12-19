@@ -15,7 +15,7 @@ use std::sync::RwLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use chrono::{Local, NaiveDate};
+use chrono::{Local, NaiveDate, TimeZone};
 use once_cell::sync::Lazy;
 use tracing::{debug, info, warn};
 
@@ -221,7 +221,7 @@ async fn sample_once(db: &std::sync::Arc<Database>, router: &RouterClient) {
 
         let prev_totals = snap.totals.get(&mac_upper).cloned().unwrap_or_default();
         let mut next_totals: HashMap<String, i64> = HashMap::with_capacity(apps.len());
-        let mut hits: Vec<Kind> = Vec::new();
+        let mut hits: Vec<(Kind, &'static str)> = Vec::new();
         for (appname, total) in &apps {
             next_totals.insert(appname.clone(), *total);
             let prev = prev_totals.get(appname).copied().unwrap_or(0);
@@ -240,7 +240,7 @@ async fn sample_once(db: &std::sync::Arc<Database>, router: &RouterClient) {
             if !monitored {
                 continue;
             }
-            hits.push(kind);
+            hits.push((kind, app_id));
         }
 
         {
@@ -255,12 +255,26 @@ async fn sample_once(db: &std::sync::Arc<Database>, router: &RouterClient) {
         let first_round = snap.last_minute == 0;
 
         // 本轮有目标 App 增量 → 把上一轮到本轮之间的分钟都标成该类别
+        let mut newly_marked: Vec<i64> = Vec::new();
+        let mut marked_app: &'static str = "";
         if !first_round && !hits.is_empty() {
             // 同一分钟多种类别时游戏优先，避免「边看视频边玩」被算成两类
-            let kind = if hits.contains(&Kind::Game) { Kind::Game } else { hits[0] };
+            let kind = if hits.iter().any(|(k, _)| *k == Kind::Game) {
+                Kind::Game
+            } else {
+                hits[0].0
+            };
+            marked_app = hits
+                .iter()
+                .find(|(k, _)| *k == kind)
+                .map(|(_, id)| *id)
+                .unwrap_or(hits[0].1);
             let slot = snap.minutes.entry(mac_upper.clone()).or_default();
             for m in backfill_from..=backfill_to {
-                slot.entry(m).or_insert(kind);
+                if let std::collections::hash_map::Entry::Vacant(e) = slot.entry(m) {
+                    e.insert(kind);
+                    newly_marked.push(m);
+                }
             }
             debug!(
                 "爱快用量采集：{} 记 {:?}，回填 {}~{} 分钟",
@@ -268,6 +282,25 @@ async fn sample_once(db: &std::sync::Arc<Database>, router: &RouterClient) {
             );
         }
         snap.last_minute = minute;
+        drop(snap);
+
+        // 落库：内存快照重启即失效，写进 video_windows 才能跨重启累加，
+        // 也让日志页能显示爱快识别到的 App。
+        if !newly_marked.is_empty() && !marked_app.is_empty() {
+            let today_str = today.format("%Y-%m-%d").to_string();
+            for m in newly_marked {
+                let Some(ts) = chrono::Local
+                    .timestamp_opt(m * 60, 0)
+                    .single()
+                    .map(|dt| dt.format("%H:%M").to_string())
+                else {
+                    continue;
+                };
+                if let Err(e) = db.upsert_activity_minute(&mac_upper, &today_str, &ts, marked_app) {
+                    warn!("爱快用量采集：写入 {} {} 失败: {}", mac_upper, ts, e);
+                }
+            }
+        }
     }
 
     if touched {
