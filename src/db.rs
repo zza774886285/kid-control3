@@ -3,6 +3,23 @@ use rusqlite::{Connection, OptionalExtension, params};
 use anyhow::Result;
 use tracing::info;
 
+/// `video_windows.ts`（"HH:MM"）→ 当天第几分钟（0..1439）
+fn window_minute_index(ts: &str) -> Option<i64> {
+    let (h, m) = ts.split_once(':')?;
+    let h: i64 = h.trim().parse().ok()?;
+    let m: i64 = m.trim().parse().ok()?;
+    Some(h * 60 + m)
+}
+
+/// 绝对分钟（epoch/60）→ 当天第几分钟
+fn epoch_minute_to_day_index(date: &str, epoch_minute: i64) -> Option<i64> {
+    use chrono::TimeZone;
+    let day = chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").ok()?;
+    let start = day.and_hms_opt(0, 0, 0)?;
+    let start_epoch = chrono::Local.from_local_datetime(&start).single()?.timestamp();
+    Some(epoch_minute - start_epoch / 60)
+}
+
 pub struct Database {
     conn: Mutex<Connection>,
 }
@@ -351,24 +368,74 @@ impl Database {
     }
 
     pub fn get_daily_active_minutes(&self, mac: &str, date: &str) -> (i64, i64, i64) {
-        // 优先用 DPI 的连接级区间并集（更准，尤其长连接）；
-        // DPI 未配置 / 数据过期 / 查询失败时 cached() 返回 None，自动回退到 video_windows 计数
         let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+        let windows = self.get_video_windows(mac, date);
+        if windows.is_empty() && date != today {
+            return (0, 0, 0);
+        }
+
         if date == today {
-            // 爱快后端：按 App 累计字节增量统计（无 MySQL 依赖）
-            if let Some(v) = crate::detector::ikuai_usage::cached(mac) {
-                return v;
-            }
-            // ROS 后端：DPI 的连接级区间并集（更准，尤其长连接）
+            // ROS 后端：DPI 的连接级区间并集最准（尤其长连接），有就直接采用
             if let Some(v) = crate::detector::dpi_source::cached(mac) {
                 return v;
             }
+
+            // 爱快后端：App 增量只覆盖 IPv4 且识别得到的流量，设备走 IPv6 的时段整段缺失；
+            // DNS 分钟判定看不到游戏但看得到域名。两者按「分钟」取并集，避免任何一边漏计。
+            let mut minutes: std::collections::HashMap<i64, crate::detector::ikuai_usage::Kind> =
+                std::collections::HashMap::new();
+            for w in &windows {
+                if w.video_status != "ACTIVE" {
+                    continue;
+                }
+                let Some(minute) = window_minute_index(&w.ts) else {
+                    continue;
+                };
+                let kind = match w.activity_type.as_str() {
+                    t if t.starts_with("game") => crate::detector::ikuai_usage::Kind::Game,
+                    t if t.is_empty() || t == "none" || t == "other" => {
+                        crate::detector::ikuai_usage::Kind::Other
+                    }
+                    _ => crate::detector::ikuai_usage::Kind::Video,
+                };
+                minutes.insert(minute, kind);
+            }
+            if let Some(sampled) = crate::detector::ikuai_usage::minute_map(mac) {
+                for (epoch_minute, kind) in sampled {
+                    let Some(minute) = epoch_minute_to_day_index(&today, epoch_minute) else {
+                        continue;
+                    };
+                    // 同一分钟两边都有记录时以游戏优先，和采集侧口径一致
+                    minutes
+                        .entry(minute)
+                        .and_modify(|old| {
+                            if kind == crate::detector::ikuai_usage::Kind::Game {
+                                *old = kind;
+                            }
+                        })
+                        .or_insert(kind);
+                }
+            }
+            if !minutes.is_empty() {
+                let mut active = 0i64;
+                let mut video = 0i64;
+                let mut game = 0i64;
+                for kind in minutes.values() {
+                    active += 1;
+                    match kind {
+                        crate::detector::ikuai_usage::Kind::Video => video += 1,
+                        crate::detector::ikuai_usage::Kind::Game => game += 1,
+                        crate::detector::ikuai_usage::Kind::Other => {}
+                    }
+                }
+                return (active, video, game);
+            }
         }
-        let windows = self.get_video_windows(mac, date);
+
         if windows.is_empty() {
             return (0, 0, 0);
         }
-        // 简单计算：连续 ACTIVE 窗口算 1 分钟
+        // 历史日期或当天没有实时数据：按 ACTIVE 窗口逐分钟计数
         let mut active_min = 0i64;
         let mut video_min = 0i64;
         let mut game_min = 0i64;
@@ -1122,5 +1189,32 @@ mod point_tests {
         assert_eq!(status, "approved");
         drop(conn);
         cleanup(&path);
+    }
+}
+
+#[cfg(test)]
+mod minute_index_tests {
+    use super::*;
+    use chrono::TimeZone;
+
+    #[test]
+    fn ts_to_minute_index() {
+        assert_eq!(window_minute_index("00:00"), Some(0));
+        assert_eq!(window_minute_index("13:05"), Some(785));
+        assert_eq!(window_minute_index("23:59"), Some(1439));
+        assert_eq!(window_minute_index("bad"), None);
+    }
+
+    #[test]
+    fn epoch_minute_maps_to_day_offset() {
+        let start = chrono::Local
+            .with_ymd_and_hms(2026, 12, 19, 0, 0, 0)
+            .unwrap()
+            .timestamp();
+        assert_eq!(epoch_minute_to_day_index("2026-12-19", start / 60), Some(0));
+        assert_eq!(
+            epoch_minute_to_day_index("2026-12-19", start / 60 + 785),
+            Some(785)
+        );
     }
 }

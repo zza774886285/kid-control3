@@ -116,18 +116,7 @@ fn classify(appname: &str) -> Option<(Kind, &'static str)> {
 /// 供 `db.rs` 读取当天用量，语义与 `dpi_source::cached` 一致。
 /// 数据过期、未启动或当天没记录时返回 None，调用方回退 video_windows。
 pub fn cached(mac: &str) -> Option<(i64, i64, i64)> {
-    if !READY.load(Ordering::Relaxed) {
-        return None;
-    }
-    let snap = SNAP.read().ok()?;
-    let today = Local::now().date_naive();
-    if snap.day != today {
-        return None;
-    }
-    if snap.last_sample_ts == 0 || Local::now().timestamp() - snap.last_sample_ts > STALE_SEC {
-        return None;
-    }
-    let minutes = snap.minutes.get(&mac.to_uppercase())?;
+    let minutes = minute_map(mac)?;
     if minutes.is_empty() {
         return None;
     }
@@ -144,6 +133,24 @@ pub fn cached(mac: &str) -> Option<(i64, i64, i64)> {
         }
     }
     Some((active, video, game))
+}
+
+/// 当天已标记的「分钟（epoch/60）→ 类别」，供 db.rs 与 DNS 分钟判定做并集。
+///
+/// 爱快 App 统计只看得见 IPv4 且能识别的流量，设备走 IPv6 时整段缺失；
+/// DNS 判定看不到游戏但能看到域名。两者并集才不会漏计。
+pub fn minute_map(mac: &str) -> Option<HashMap<i64, Kind>> {
+    if !READY.load(Ordering::Relaxed) {
+        return None;
+    }
+    let snap = SNAP.read().ok()?;
+    if snap.day != Local::now().date_naive() {
+        return None;
+    }
+    if snap.last_sample_ts == 0 || Local::now().timestamp() - snap.last_sample_ts > STALE_SEC {
+        return None;
+    }
+    snap.minutes.get(&mac.to_uppercase()).cloned()
 }
 
 /// 后台采样循环。只在爱快后端启动。
