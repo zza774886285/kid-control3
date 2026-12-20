@@ -88,11 +88,14 @@ export default function LogsPage() {
   const windowBuckets = useMemo(() => {
     const slots = new Map<number, Map<string, number>>();
     for (const w of log?.windows || []) {
-      if (w.status !== "ACTIVE" || !w.type || w.type === "none") continue;
+      // 格子按「在用分钟」计数：识别不出 App 的分钟（none）也算在用，
+      // 否则 10 分钟实际在用只显示 2-3 分钟（2026-12-20 用户反馈）
+      if (w.status !== "ACTIVE") continue;
       const idx = slotIndex(w.time);
       if (idx < 0) continue;
+      const key = !w.type || w.type === "none" ? "__unidentified" : w.type;
       const apps = slots.get(idx) || new Map<string, number>();
-      apps.set(w.type, (apps.get(w.type) || 0) + 1);
+      apps.set(key, (apps.get(key) || 0) + 1);
       slots.set(idx, apps);
     }
     return [...slots.entries()]
@@ -102,8 +105,8 @@ export default function LogsPage() {
           .sort((a, b) => b[1] - a[1])
           .map(([id, minutes]) => ({
             id,
-            label: (log?.windows.find((w) => w.type === id)?.label) || id,
-            category: id.startsWith("game") ? "game" : "video",
+            label: id === "__unidentified" ? "在用·未识别 App" : (log?.windows.find((w) => w.type === id)?.label) || id,
+            category: id === "__unidentified" ? "other" : id.startsWith("game") ? "game" : "video",
             monitored: true,
             minutes,
             mb: 0,

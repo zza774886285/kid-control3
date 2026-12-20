@@ -91,6 +91,47 @@ fn warn_unparsed_ts(mac: &str, count: usize) {
     );
 }
 
+/// 把「分钟 → 类别」集合汇总成 `(active, video, game)`。
+///
+/// `bridge`：相邻两段之间断开的分钟数 ≤ bridge 时，把中间补成前一段的类别。
+/// 切场景、加载、看广告会让爱快那一分钟没有增量而掉成 IDLE，这段空洞不是
+/// 「没在用」，补回来更贴近实际（用户要求 8/10 分钟显示为 10/10）。
+fn summarize_minutes(
+    mut minutes: std::collections::HashMap<i64, crate::detector::ikuai_usage::Kind>,
+    bridge: i64,
+) -> (i64, i64, i64) {
+    use crate::detector::ikuai_usage::Kind;
+    if minutes.is_empty() {
+        return (0, 0, 0);
+    }
+    if bridge > 0 {
+        let mut keys: Vec<i64> = minutes.keys().copied().collect();
+        keys.sort_unstable();
+        for pair in keys.windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            let gap = b - a - 1;
+            if gap > 0 && gap <= bridge {
+                let kind = minutes.get(&a).copied().unwrap_or(Kind::Other);
+                for m in (a + 1)..b {
+                    minutes.entry(m).or_insert(kind);
+                }
+            }
+        }
+    }
+    let mut active = 0i64;
+    let mut video = 0i64;
+    let mut game = 0i64;
+    for kind in minutes.values() {
+        active += 1;
+        match kind {
+            Kind::Video => video += 1,
+            Kind::Game => game += 1,
+            Kind::Other => {}
+        }
+    }
+    (active, video, game)
+}
+
 /// 绝对分钟（epoch/60）→ 当天第几分钟
 fn epoch_minute_to_day_index(date: &str, epoch_minute: i64) -> Option<i64> {
     use chrono::TimeZone;
@@ -508,6 +549,12 @@ impl Database {
         if windows.is_empty() && date != today {
             return (0, 0, 0);
         }
+        // 空档桥接：切场景/加载会让 1~2 分钟掉成 IDLE，前后都在用的短空档补回来
+        let bridge = self
+            .get_config("USAGE_BRIDGE_MIN")
+            .and_then(|v| v.parse::<i64>().ok())
+            .unwrap_or(3)
+            .clamp(0, 10);
 
         if date == today {
             // 爱快 App 增量只覆盖 IPv4 且识别得到的流量，设备走 IPv6 的时段整段缺失；
@@ -552,39 +599,40 @@ impl Database {
                 warn_unparsed_ts(mac, unparsed);
             }
             if !minutes.is_empty() {
-                let mut active = 0i64;
-                let mut video = 0i64;
-                let mut game = 0i64;
-                for kind in minutes.values() {
-                    active += 1;
-                    match kind {
-                        crate::detector::ikuai_usage::Kind::Video => video += 1,
-                        crate::detector::ikuai_usage::Kind::Game => game += 1,
-                        crate::detector::ikuai_usage::Kind::Other => {}
-                    }
-                }
-                return (active, video, game);
+                return summarize_minutes(minutes, bridge);
             }
         }
 
         if windows.is_empty() {
             return (0, 0, 0);
         }
-        // 历史日期或当天没有实时数据：按 ACTIVE 窗口逐分钟计数
-        let mut active_min = 0i64;
-        let mut video_min = 0i64;
-        let mut game_min = 0i64;
+        // 历史日期或当天没有实时数据：按 ACTIVE 行归并到分钟再统计
+        let mut minutes: std::collections::HashMap<i64, crate::detector::ikuai_usage::Kind> =
+            std::collections::HashMap::new();
         for w in &windows {
-            if w.video_status == "ACTIVE" {
-                active_min += 1;
-                match w.activity_type.as_str() {
-                    t if t.starts_with("game") => game_min += 1,
-                    t if t != "none" && t != "other" => video_min += 1,
-                    _ => {}
-                }
+            if w.video_status != "ACTIVE" {
+                continue;
             }
+            let Some(minute) = window_minute_index(&w.ts) else {
+                continue;
+            };
+            let kind = match w.activity_type.as_str() {
+                t if t.starts_with("game") => crate::detector::ikuai_usage::Kind::Game,
+                t if t.is_empty() || t == "none" || t == "other" => {
+                    crate::detector::ikuai_usage::Kind::Other
+                }
+                _ => crate::detector::ikuai_usage::Kind::Video,
+            };
+            minutes
+                .entry(minute)
+                .and_modify(|old| {
+                    if kind == crate::detector::ikuai_usage::Kind::Game {
+                        *old = kind;
+                    }
+                })
+                .or_insert(kind);
         }
-        (active_min, video_min, game_min)
+        summarize_minutes(minutes, bridge)
     }
 
     /// 获取一周内每天每台设备的活跃分钟数
@@ -1346,6 +1394,26 @@ mod minute_index_tests {
         assert_eq!(window_minute_index(""), None);
         assert_eq!(window_minute_index("99:99"), None);
         assert_eq!(window_minute_index("2026-12-20"), None);
+    }
+
+    #[test]
+    fn bridge_fills_short_gaps_only() {
+        use crate::detector::ikuai_usage::Kind;
+        let mut m = std::collections::HashMap::new();
+        // 610,611 在用 → 空 2 分钟 → 614 又用
+        for x in [610_i64, 611, 614] {
+            m.insert(x, Kind::Game);
+        }
+        assert_eq!(summarize_minutes(m.clone(), 0), (3, 0, 3), "不桥接时保留空洞");
+        assert_eq!(summarize_minutes(m.clone(), 1), (3, 0, 3), "空洞 2 分钟 > 1，不补");
+        assert_eq!(summarize_minutes(m.clone(), 2), (5, 0, 5), "空洞 2 分钟补齐");
+
+        // 再加一段 614 → 620 的空 5 分钟
+        let mut m2 = m.clone();
+        m2.insert(620, Kind::Video);
+        assert_eq!(summarize_minutes(m2, 3), (6, 1, 5), "只补 ≤3 分钟的空洞");
+
+        assert_eq!(summarize_minutes(std::collections::HashMap::new(), 3), (0, 0, 0));
     }
 
     #[test]

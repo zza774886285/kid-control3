@@ -128,6 +128,22 @@ pub async fn apply_device(
     reason
 }
 
+/// 定时断网：config 里 `CURFEW_<MAC>` = "HH:MM"，到点后封禁，次日 0 点自然解除。
+/// 返回 Some(设定时间) 表示现在处于断网时段；格式非法或未设置返回 None。
+fn curfew_active(config: &ConfigManager, mac_upper: &str) -> Option<String> {
+    let raw = config.get(&format!("CURFEW_{}", mac_upper))?;
+    let time = raw.trim().to_string();
+    if time.is_empty() {
+        return None;
+    }
+    let target = chrono::NaiveTime::parse_from_str(&time, "%H:%M").ok()?;
+    if chrono::Local::now().time() >= target {
+        Some(time)
+    } else {
+        None
+    }
+}
+
 async fn apply_device_inner(
     router: &RouterClient,
     config: &ConfigManager,
@@ -163,6 +179,14 @@ async fn apply_device_inner(
             persist_block_state(config, mac_upper).await;
         }
         return "开关关闭 → 封禁";
+    }
+
+    if let Some(curfew) = curfew_active(config, mac_upper) {
+        info!("  {}: 定时断网（{} 起）→ 封禁", name, curfew);
+        if block(router, ip, ipv6_comment, block_list, mac_upper).await {
+            persist_block_state(config, mac_upper).await;
+        }
+        return "定时断网 → 封禁";
     }
 
     let limit_sec = config.get_current_limit(mac_upper);

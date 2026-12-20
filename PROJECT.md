@@ -91,8 +91,16 @@ ROS CHR 下线后，`src/ros/`（RouterOS REST 实现）与 `src/detector/dpi_so
 - 每 60 秒调 `/monitoring/clients/app-protocols/load?ip=&mac=` 拿当天各 App 累计字节
 - 单 App 增量 ≥ 30KB 视为在用，把上一轮到本轮之间的分钟标记成对应类别，最多回填 3 分钟（爱快统计有 1~2 分钟延迟）
 - 中文 App 名按关键词映射回 rosdpi id，仍受 `MONITOR_VIDEO_APPS` 等开关约束
-- `db.get_daily_active_minutes` 今日路径：video_windows 的 ACTIVE 分钟 ∪ 爱快 minute_map（同一分钟游戏优先）；历史日期直接按 ACTIVE 行计数
+- `db.get_daily_active_minutes` 今日路径：video_windows 的 ACTIVE 分钟 ∪ 爱快 minute_map（同一分钟游戏优先）；历史日期按 ACTIVE 行归并到分钟
+- 空档桥接：相邻两段之间断 ≤ `USAGE_BRIDGE_MIN`（默认 3，`config` 表可调，0=关闭）分钟时，中间补成前一段类别。切场景/加载会让某一分钟没增量掉成 IDLE，不补就会出现「10 分钟只算 8 分钟」── 当天实测楷依 135→137 分钟
 - 局限：爱快只对 IPv4 终端给 App 明细，设备若只有 v6 流量，这一层取不到数据会自动回退 DNS 计数
+
+## 定时断网（2026-12）
+
+`CURFEW_<MAC>` = `"HH:MM"`（config 表，设置页每个设备一个时间输入框，留空=关闭）。
+到了这个时间点，管控循环（30 秒一轮）强制封禁，不消耗限额、不等超限；次日 0 点自然解除。
+优先级在大人模式之后、开关关闭之前：`大人模式放行 > 开关关闭 > 定时断网 > 超限`。
+断网期间采集按 blocked 记 IDLE，不计入当天用量。
 
 ## 依赖关系
 - 路由后端：只有爱快 REST v4.0（250），需 `IKUA_BASE_URL` + `IKUA_TOKEN`

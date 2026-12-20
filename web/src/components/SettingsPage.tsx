@@ -8,6 +8,8 @@ interface TabletInfo {
   mac: string;
   ip: string;
   ipv6_comment: string;
+  /** 每天到此时间自动断网（HH:MM），空字符串=关闭 */
+  curfew: string;
 }
 
 const glassInput =
@@ -218,6 +220,7 @@ export default function SettingsPage() {
             mac: info.mac || mac.toUpperCase(),
             ip: info.ip || "",
             ipv6_comment: info.ipv6_comment || "",
+            curfew: (data[`CURFEW_${mac.toUpperCase()}`] || "").toString(),
           };
         }
         setTablets(normalized);
@@ -236,7 +239,14 @@ export default function SettingsPage() {
     try {
       const result = await postSettings(settings);
       if (result.ok) {
-        const tabletsResult = await postSettings({ TABLETS: JSON.stringify(tablets) });
+        const curfewPayload: Record<string, string> = {};
+        for (const [mac, info] of Object.entries(tablets)) {
+          curfewPayload[`CURFEW_${mac.toUpperCase()}`] = (info.curfew || "").trim();
+        }
+        const tabletsResult = await postSettings({
+          TABLETS: JSON.stringify(tablets),
+          ...curfewPayload,
+        });
         if (tabletsResult.ok) {
           setMsg("✅ 保存成功");
         } else {
@@ -272,7 +282,7 @@ export default function SettingsPage() {
     const newMac = "XX:XX:XX:XX:XX:XX";
     setTablets((prev) => ({
       ...prev,
-      [newMac]: { name: "", mac: newMac, ip: "", ipv6_comment: "" },
+      [newMac]: { name: "", mac: newMac, ip: "", ipv6_comment: "", curfew: "" },
     }));
   }
 
@@ -375,6 +385,18 @@ export default function SettingsPage() {
                     className={`${glassInput} ${inputFocus}`}
                     style={inputStyle}
                     placeholder="华为平板"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs block mb-1" style={{ color: "var(--t3)" }}>
+                    定时断网（每天到此时间断网，留空=不启用）
+                  </label>
+                  <input
+                    type="time"
+                    value={tablet.curfew}
+                    onChange={(e) => updateTablet(mac, "curfew", e.target.value)}
+                    className={`${glassInput} ${inputFocus}`}
+                    style={inputStyle}
                   />
                 </div>
               </div>
