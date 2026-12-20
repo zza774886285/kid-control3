@@ -1,14 +1,94 @@
 use std::sync::Mutex;
 use rusqlite::{Connection, OptionalExtension, params};
 use anyhow::Result;
-use tracing::info;
+use tracing::{info, warn};
 
-/// `video_windows.ts`（"HH:MM"）→ 当天第几分钟（0..1439）
+/// `video_windows.ts` → 当天第几分钟（0..1439）。
+///
+/// 兼容两种历史写法：`"HH:MM"`（旧版采集和爱快落库用）与
+/// `"YYYY-MM-DDTHH:MM:00"`（当前统一格式）。只认一种会把另一种整段丢掉，
+/// 2026-12-20 用量偏少就是这个原因，改解析时务必保留双格式兼容。
 fn window_minute_index(ts: &str) -> Option<i64> {
-    let (h, m) = ts.split_once(':')?;
+    let hhmm = if ts.len() > 5 { ts.get(11..16)? } else { ts };
+    let (h, m) = hhmm.split_once(':')?;
     let h: i64 = h.trim().parse().ok()?;
     let m: i64 = m.trim().parse().ok()?;
+    if !(0..24).contains(&h) || !(0..60).contains(&m) {
+        return None;
+    }
     Some(h * 60 + m)
+}
+
+/// 一次性迁移：把历史上 `"HH:MM"` 的 ts 归一化成 ISO。
+///
+/// 同一分钟若已有 ISO 行，旧行直接删（ISO 行带完整信息）；
+/// 旧行自身也可能重复（采集与落库各写一次），先按 mac+date+ts 去重再改写。
+fn migrate_legacy_ts(conn: &Connection) -> rusqlite::Result<()> {
+    let dedup = conn.execute(
+        "DELETE FROM video_windows WHERE length(ts) = 5 AND id NOT IN (
+           SELECT MIN(id) FROM video_windows WHERE length(ts) = 5 GROUP BY mac, date, ts
+         )",
+        [],
+    )?;
+    // 旧行是 ACTIVE、ISO 行是 IDLE 时，先把结论搬到 ISO 行再删旧行，
+    // 否则这些分钟会随旧行一起消失（迁移本身不能丢数据）
+    let promoted = conn.execute(
+        "UPDATE video_windows AS iso
+            SET video_status = 'ACTIVE',
+                video_score = 100,
+                activity_type = CASE
+                  WHEN iso.activity_type IN ('', 'none', 'other')
+                       OR o.activity_type LIKE 'game%' THEN o.activity_type
+                  ELSE iso.activity_type END
+           FROM video_windows AS o
+          WHERE length(o.ts) = 5
+            AND o.video_status = 'ACTIVE'
+            AND iso.mac = o.mac
+            AND iso.ts = o.date || 'T' || o.ts || ':00'
+            AND iso.video_status <> 'BLOCKED'",
+        [],
+    )?;
+    let conflict = conn.execute(
+        "DELETE FROM video_windows WHERE length(ts) = 5 AND EXISTS (
+           SELECT 1 FROM video_windows v2
+            WHERE v2.mac = video_windows.mac
+              AND v2.ts = video_windows.date || 'T' || video_windows.ts || ':00'
+         )",
+        [],
+    )?;
+    let moved = conn.execute(
+        "UPDATE video_windows SET ts = date || 'T' || ts || ':00' WHERE length(ts) = 5",
+        [],
+    )?;
+    if dedup + promoted + conflict + moved > 0 {
+        info!(
+            "video_windows 时间戳归一化：去重 {}，提升 ACTIVE {}，覆盖冲突 {}，改写 {}",
+            dedup, promoted, conflict, moved
+        );
+    }
+    Ok(())
+}
+
+/// 解析失败的 ts 只告警一次（10 分钟内不重复），用于早期发现「格式又变了」。
+static TS_PARSE_WARN_AT: once_cell::sync::Lazy<Mutex<Option<std::time::Instant>>> =
+    once_cell::sync::Lazy::new(|| Mutex::new(None));
+
+fn warn_unparsed_ts(mac: &str, count: usize) {
+    let Ok(mut guard) = TS_PARSE_WARN_AT.lock() else {
+        return;
+    };
+    let now = std::time::Instant::now();
+    if guard
+        .map(|t| now.duration_since(t).as_secs() < 600)
+        .unwrap_or(false)
+    {
+        return;
+    }
+    *guard = Some(now);
+    warn!(
+        "用量统计：{} 有 {} 行 ts 无法解析（格式变了？），这些分钟没计入",
+        mac, count
+    );
 }
 
 /// 绝对分钟（epoch/60）→ 当天第几分钟
@@ -205,6 +285,7 @@ impl Database {
             CREATE UNIQUE INDEX IF NOT EXISTS idx_video_windows_mac_ts
               ON video_windows(mac, ts);
         ")?;
+        migrate_legacy_ts(&conn)?;
         info!("数据库表初始化完成");
         Ok(())
     }
@@ -433,11 +514,13 @@ impl Database {
             // DNS 分钟判定看不到游戏但看得到域名。两者按「分钟」取并集，避免任何一边漏计。
             let mut minutes: std::collections::HashMap<i64, crate::detector::ikuai_usage::Kind> =
                 std::collections::HashMap::new();
+            let mut unparsed = 0usize;
             for w in &windows {
                 if w.video_status != "ACTIVE" {
                     continue;
                 }
                 let Some(minute) = window_minute_index(&w.ts) else {
+                    unparsed += 1;
                     continue;
                 };
                 let kind = match w.activity_type.as_str() {
@@ -464,6 +547,9 @@ impl Database {
                         })
                         .or_insert(kind);
                 }
+            }
+            if unparsed > 0 {
+                warn_unparsed_ts(mac, unparsed);
             }
             if !minutes.is_empty() {
                 let mut active = 0i64;
@@ -1248,10 +1334,82 @@ mod minute_index_tests {
 
     #[test]
     fn ts_to_minute_index() {
+        // 旧格式
         assert_eq!(window_minute_index("00:00"), Some(0));
         assert_eq!(window_minute_index("13:05"), Some(785));
         assert_eq!(window_minute_index("23:59"), Some(1439));
+        // 当前统一格式（两种写法必须算出同一个分钟，否则统计会整段丢失）
+        assert_eq!(window_minute_index("2026-12-20T00:00:00"), Some(0));
+        assert_eq!(window_minute_index("2026-12-20T13:05:00"), Some(785));
+        // 垃圾值
         assert_eq!(window_minute_index("bad"), None);
+        assert_eq!(window_minute_index(""), None);
+        assert_eq!(window_minute_index("99:99"), None);
+        assert_eq!(window_minute_index("2026-12-20"), None);
+    }
+
+    #[test]
+    fn legacy_ts_rows_are_normalized() {
+        let path = std::env::temp_dir().join(format!("kc3_migrate_{}.db", std::process::id()));
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{}", path.display(), suffix));
+        }
+        let db = Database::new(path.to_str().unwrap()).expect("建库");
+        {
+            let conn = db.get_conn();
+            // 同一分钟：旧格式一行 + ISO 一行 → 保留 ISO，旧行删掉
+            conn.execute(
+                "INSERT INTO video_windows (ts,date,mac,ip,video_status,activity_type)
+                 VALUES ('13:05','2026-12-19','AA:BB','','ACTIVE','hongguo')", [],
+            ).unwrap();
+            conn.execute(
+                "INSERT INTO video_windows (ts,date,mac,ip,video_status,activity_type)
+                 VALUES ('2026-12-19T13:05:00','2026-12-19','AA:BB','','ACTIVE','xiaohongshu')", [],
+            ).unwrap();
+            // 只有旧格式的一行 → 改写成 ISO
+            conn.execute(
+                "INSERT INTO video_windows (ts,date,mac,ip,video_status,activity_type)
+                 VALUES ('14:20','2026-12-19','AA:BB','','ACTIVE','game_egg')", [],
+            ).unwrap();
+            // 旧行 ACTIVE/游戏 + ISO 行 IDLE → 迁移后这一分钟必须是 ACTIVE/游戏
+            conn.execute(
+                "INSERT INTO video_windows (ts,date,mac,ip,video_status,activity_type)
+                 VALUES ('15:40','2026-12-19','AA:BB','','ACTIVE','game_egg')", [],
+            ).unwrap();
+            conn.execute(
+                "INSERT INTO video_windows (ts,date,mac,ip,video_status,activity_type)
+                 VALUES ('2026-12-19T15:40:00','2026-12-19','AA:BB','','IDLE','none')", [],
+            ).unwrap();
+
+            migrate_legacy_ts(&conn).expect("迁移");
+
+            let left: i64 = conn
+                .query_row("SELECT COUNT(*) FROM video_windows WHERE length(ts)=5", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(left, 0, "不应残留 HH:MM 行");
+            let game_ts: String = conn
+                .query_row("SELECT ts FROM video_windows WHERE activity_type='game_egg'", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(game_ts, "2026-12-19T14:20:00");
+            let video_ts: String = conn
+                .query_row("SELECT ts FROM video_windows WHERE activity_type='xiaohongshu'", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(video_ts, "2026-12-19T13:05:00");
+            let total: i64 = conn
+                .query_row("SELECT COUNT(*) FROM video_windows", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(total, 3, "冲突的旧行应被删掉，不是和新行并存");
+            let (status, kind): (String, String) = conn
+                .query_row(
+                    "SELECT video_status, activity_type FROM video_windows WHERE ts='2026-12-19T15:40:00'",
+                    [],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .unwrap();
+            assert_eq!(status, "ACTIVE", "旧行的 ACTIVE 结论要搬到 ISO 行上");
+            assert_eq!(kind, "game_egg");
+        }
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]

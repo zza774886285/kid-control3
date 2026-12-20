@@ -270,7 +270,7 @@ async fn sample_once(db: &std::sync::Arc<Database>, router: &RouterClient) {
                 let Some(ts) = chrono::Local
                     .timestamp_opt(m * 60, 0)
                     .single()
-                    .map(|dt| dt.format("%H:%M").to_string())
+                    .map(|dt| dt.format("%Y-%m-%dT%H:%M:00").to_string())
                 else {
                     continue;
                 };
