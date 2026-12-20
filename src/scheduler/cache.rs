@@ -1,6 +1,6 @@
 use std::sync::Arc;
 use tokio::time::{sleep, Duration};
-use tracing::{info, warn};
+use tracing::warn;
 use crate::api::data::collect_api_data;
 use crate::AppState;
 

@@ -113,28 +113,6 @@ fn classify(appname: &str) -> Option<(Kind, &'static str)> {
         .map(|(_, kind, id)| (*kind, *id))
 }
 
-/// 供 `db.rs` 读取当天用量，语义与 `dpi_source::cached` 一致。
-/// 数据过期、未启动或当天没记录时返回 None，调用方回退 video_windows。
-pub fn cached(mac: &str) -> Option<(i64, i64, i64)> {
-    let minutes = minute_map(mac)?;
-    if minutes.is_empty() {
-        return None;
-    }
-
-    let mut active = 0i64;
-    let mut video = 0i64;
-    let mut game = 0i64;
-    for kind in minutes.values() {
-        active += 1;
-        match kind {
-            Kind::Video => video += 1,
-            Kind::Game => game += 1,
-            Kind::Other => {}
-        }
-    }
-    Some((active, video, game))
-}
-
 /// 当天已标记的「分钟（epoch/60）→ 类别」，供 db.rs 与 DNS 分钟判定做并集。
 ///
 /// 爱快 App 统计只看得见 IPv4 且能识别的流量，设备走 IPv6 时整段缺失；
@@ -176,7 +154,7 @@ async fn sample_once(db: &std::sync::Arc<Database>, router: &RouterClient) {
         debug!("爱快用量采集：没有配置设备，跳过");
         return;
     }
-    let monitor = crate::detector::dpi_source::monitor_sets(db.as_ref());
+    let monitor = crate::detector::monitor_sets::monitor_sets(db.as_ref());
     let now = Local::now();
     let minute = now.timestamp() / 60;
     let today = now.date_naive();
@@ -346,8 +324,8 @@ mod tests {
     }
 
     #[test]
-    fn cached_is_none_before_start() {
-        // 未启动时 READY=false，必须返回 None 让 db.rs 回退
-        assert_eq!(cached("A0:DE:0F:45:2D:39"), None);
+    fn minute_map_is_none_before_start() {
+        // 未启动时 READY=false，必须返回 None，让 db.rs 只用 video_windows 的分钟
+        assert!(minute_map("A0:DE:0F:45:2D:39").is_none());
     }
 }

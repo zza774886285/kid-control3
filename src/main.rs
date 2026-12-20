@@ -13,7 +13,6 @@ use tokio::sync::RwLock;
 mod config;
 mod db;
 mod models;
-mod ros;
 mod router;
 mod detector;
 mod scheduler;
@@ -120,18 +119,7 @@ async fn main() {
         config: ConfigManager::new(db.clone()),
     });
 
-    // DPI 数据源（ROS-DPI 的 MySQL）：只在 ROS 后端启动。
-    // 爱快后端没有 ROS-DPI，硬启会每 30 秒刷一条 "pool timed out" 告警，纯噪音。
-    if router.name() == "ros" {
-        let dpi_db = db.clone();
-        tokio::spawn(async move {
-            detector::dpi_source::run_loop(dpi_db).await;
-        });
-    } else {
-        info!("DPI 数据源（MySQL）跳过：当前后端是 ikuai，用量走爱快 App 流量");
-    }
-
-    // 爱快用量采集（App 累计字节增量）：只在 ikuai 后端生效
+    // 爱快用量采集（App 累计字节增量，每分钟一轮）
     let usage_db = db.clone();
     let usage_router = router.clone();
     tokio::spawn(async move {

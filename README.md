@@ -2,16 +2,16 @@
 
 家庭平板管控系统 v3 — Rust 重写版。
 
-管理孩子的华为/苹果平板上网时间，通过 RouterOS 防火墙实现设备级网络管控，配合 Telegram 审批的积分系统激励学习。
+管理孩子的华为/苹果平板上网时间，通过爱快（iKuai）路由的 MAC 访问控制实现设备级断网，配合 Telegram 审批的积分系统激励学习。
 
 ## 功能
 
 **管控核心**
-- 基于 RouterOS 防火墙的设备级 IPv4/IPv6 封禁
+- 基于爱快 MAC 访问控制的设备级封禁（一条规则同时覆盖 IPv4/IPv6）
 - 每日使用时间限制 + 设备级覆盖
 - 30 秒控制周期，实时封禁/解封
 - 大人模式、允许时段、假期模式
-- DNS 采集 + MOSDNS 域名分类识别视频/游戏/社交应用
+- 用量统计：爱快 L7 应用流量增量 + DNS 域名判定，按分钟取并集
 
 **积分系统**
 - 孩子通过 Telegram 申请积分（补课/作业/其他）
@@ -33,7 +33,7 @@
 | 前端 | React 18 + TypeScript + Vite + TailwindCSS |
 | 数据库 | SQLite (WAL mode) |
 | 通知 | Telegram Bot API (getUpdates polling) |
-| 网络 | RouterOS REST API (IPv4/IPv6 firewall) |
+| 网络 | 爱快 REST API v4.0（MAC 访问控制 + L7 应用统计） |
 | DNS | MOSDNS API 域名分类 |
 
 ## 项目结构
@@ -50,13 +50,12 @@ kid-control3/
 │   ├── db.rs             # SQLite 数据库
 │   ├── config.rs         # 配置管理
 │   ├── telegram.rs       # Telegram 通知 + 轮询
-│   ├── ros/
-│   │   ├── client.rs     # RouterOS REST 客户端
-│   │   ├── firewall.rs   # IPv4 封禁
-│   │   ├── ipv6.rs       # IPv6 封禁
-│   │   └── arp.rs        # ARP 表查询
+│   ├── router/
+│   │   └── ikuai/        # 爱快 REST v4.0（mac 封禁 / 客户端 / App 流量）
 │   ├── detector/
-│   │   ├── activity.rs   # 活动检测引擎
+│   │   ├── activity.rs      # 活动检测（DNS + 衰减窗口）
+│   │   ├── ikuai_usage.rs   # 爱快 App 流量增量 → 分钟判定
+│   │   ├── monitor_sets.rs  # 监控 App 清单（config 表读写）
 │   │   ├── dns_collector.rs # DNS 域名采集
 │   │   └── domain_rules.rs  # 域名分类规则
 │   └── scheduler/
@@ -80,7 +79,7 @@ kid-control3/
 
 ```bash
 # 1. 构建镜像
-docker build -t kirin1989/kid-control3:latest .
+docker build -t kirin1989/kidcontrol3-ikuai:latest .
 
 # 2. 准备 .env 文件
 cp .env.example .env
@@ -94,17 +93,15 @@ docker run -d \
   -v /path/to/data:/data \
   -p 18089:18089 \
   -p 18090:18090 \
-  kirin1989/kid-control3:latest
+  kirin1989/kidcontrol3-ikuai:latest
 ```
 
 ### 环境变量
 
 | 变量 | 必填 | 说明 |
 |------|------|------|
-| `ROS_HOST` | ✅ | RouterOS IP |
-| `ROS_PORT` | | RouterOS API 端口，默认 80 |
-| `ROS_USER` | ✅ | RouterOS 用户名 |
-| `ROS_PASS` | ✅ | RouterOS 密码 |
+| `IKUA_BASE_URL` | ✅ | 爱快 REST 地址，必须 https（http 下写操作静默失败） |
+| `IKUA_TOKEN` | ✅ | 爱快后台生成的 API token |
 | `TELEGRAM_BOT_TOKEN` | ✅ | Telegram Bot Token |
 | `TELEGRAM_CHAT_ID` | ✅ | 审批通知群组/私聊 ID |
 | `HTTP_PROXY` | | Telegram API 代理 |
@@ -115,10 +112,13 @@ docker run -d \
 
 ### GitHub Actions
 
-推送 `main` 分支自动构建 Docker 镜像并推送到 Docker Hub：
+推送 `main` 分支 → 构建并推 `latest` + commit sha；推 `ros-*` / `ikuai-*` 语义 tag → 构建同名标签。
+
 ```
-docker pull kirin1989/kid-control3:latest
+docker pull kirin1989/kidcontrol3-ikuai:latest
 ```
+
+**回退到双后端（含 ROS）版本**：`kirin1989/kid-control3:ros-final`。该镜像只更新到移除 ROS 之前那一刻，环境变量照旧用爱快的即可。
 
 ## API
 
@@ -158,14 +158,16 @@ SQLite WAL 模式，关键表：
 - `point_requests` — 积分申请审批
 - `weekly_quota` — 周额度跟踪
 - `config` — 配置键值对
-- `video_windows` — 5 分钟滑动窗口活动数据
+- `video_windows` — 每分钟一行的活动判定（ACTIVE/IDLE + activity_type）
 - `video_sessions` — 设备使用会话
+- `event_log` — 管控事件（封禁/解封/开关/大人模式/加减时间）
 
 ## 开发
 
 ```bash
 # 后端
 cargo check        # 类型检查
+cargo test         # 单测
 cargo build        # 编译
 
 # 前端
@@ -174,7 +176,7 @@ npx tsc --noEmit   # TypeScript 检查
 npx vite build     # 构建
 
 # 提交前验证
-cargo check && cd web && npx tsc --noEmit && npx vite build
+cargo check && cargo test && cd web && npx tsc --noEmit && npx vite build
 ```
 
 ## 已知问题
@@ -182,3 +184,4 @@ cargo check && cd web && npx tsc --noEmit && npx vite build
 - SFTP 在绿联 NAS 上不可用，传输文件用 base64 管道
 - SQLite `datetime('now')` 返回 UTC，代码中已加 `+8 hours`
 - NAS 容器只能通过 WebUI 操作，不能 SSH docker compose
+- 爱快 L7 只给「当天各 App 累计字节」，没有连接级时间戳：用量靠每分钟采样求增量，切场景时可能掉 1-2 分钟 IDLE

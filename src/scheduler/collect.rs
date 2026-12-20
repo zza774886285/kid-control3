@@ -1,8 +1,7 @@
 use std::sync::Arc;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use chrono::Timelike;
-use tracing::{info, error, debug, warn};
+use tracing::{info, debug, warn};
 use tokio::sync::RwLock;
 use crate::router::RouterClient;
 use crate::detector::activity::ActivityDetector;
@@ -226,8 +225,8 @@ pub async fn run_control_cycle(
     router: &RouterClient,
     config: &ConfigManager,
     db: &Arc<Database>,
-    detector: &ActivityDetector,
-    dns_collector: &DnsCollector,
+    _detector: &ActivityDetector,
+    _dns_collector: &DnsCollector,
 ) {
     let now = chrono::Local::now();
     let tablets = config.get_tablets();
@@ -324,45 +323,6 @@ pub async fn run_data_collection(
         debug!("数据采集 {} ({}) → {} (bytes={}, conns={}, game_conn={})",
             tablet.name, mac_upper, result.status, result.bytes_delta, result.conn_count,
             conn_detail.dst_ips.iter().any(|ip| registry_snapshot.is_game_ip(ip)));
-    }
-
-    let macs: Vec<String> = tablets.keys().cloned().collect();
-    backfill_recent_minutes(db.as_ref(), &macs);
-}
-
-/// 回填最近几分钟的判定。
-///
-/// 判定跑在 `traffic_minute` 落库之前（晚约 60 秒），那一分钟会先被写成 IDLE，
-/// 事后没有任何步骤回头改它，时间线上就留下空洞。这里用当前 DPI 缓存把最近
-/// 5 分钟补回 ACTIVE：只提升、不降级，BLOCKED 行不动；用量统计走 DPI 区间并集，
-/// 不读这张表，所以不影响限额。
-const BACKFILL_MINUTES: i64 = 5;
-
-fn backfill_recent_minutes(db: &Database, macs: &[String]) {
-    if !crate::detector::dpi_source::available() {
-        return;
-    }
-    let now = chrono::Local::now();
-    for back in 1..=BACKFILL_MINUTES {
-        let Some(minute) = (now - chrono::Duration::minutes(back))
-            .with_second(0)
-            .and_then(|t| t.with_nanosecond(0))
-        else {
-            continue;
-        };
-        let ts = minute.format("%Y-%m-%dT%H:%M:00").to_string();
-        let epoch = minute.timestamp();
-        for mac in macs {
-            let mac_upper = mac.to_uppercase();
-            let Some(app) = crate::detector::dpi_source::active_at(&mac_upper, epoch) else {
-                continue;
-            };
-            match db.promote_video_window(&ts, &mac_upper, &app.to_lowercase()) {
-                Ok(changed) if changed > 0 => info!("回填 {} {} → ACTIVE ({})", ts, mac_upper, app),
-                Ok(_) => {}
-                Err(e) => warn!("回填 {} {} 失败: {}", ts, mac_upper, e),
-            }
-        }
     }
 }
 

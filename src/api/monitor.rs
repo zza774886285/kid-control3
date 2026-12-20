@@ -1,7 +1,7 @@
 //! 监控 App 开关：web 端读/改「哪些 App 计入时长、进时间线」。
 //!
 //! 配置存在 config 表（MONITOR_VIDEO_APPS / MONITOR_GAME_APPS / MONITOR_OTHER_APPS），
-//! dpi_source 每 30 秒重读一次，所以改完不用重启容器。
+//! 用量采集每轮重读，所以改完不用重启容器（最多一个采样周期生效）。
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -10,12 +10,8 @@ use axum::{extract::State, Json};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use crate::detector::{app_catalog, dpi_source};
+use crate::detector::{app_catalog, monitor_sets};
 use crate::AppState;
-
-/// 目录之外的 App 只有流量够大才展示，避免把几百个 v2_* 规则桶全推给前端
-const DISCOVERED_MIN_BYTES: i64 = 5 * 1024 * 1024;
-const DISCOVERED_LIMIT: i64 = 300;
 
 #[derive(Deserialize)]
 pub struct ToggleRequest {
@@ -23,15 +19,6 @@ pub struct ToggleRequest {
     pub enabled: bool,
     #[serde(default)]
     pub category: Option<String>,
-}
-
-fn today_start() -> i64 {
-    chrono::Local::now()
-        .date_naive()
-        .and_hms_opt(0, 0, 0)
-        .and_then(|dt| dt.and_local_timezone(chrono::Local).single())
-        .map(|dt| dt.timestamp())
-        .unwrap_or(0)
 }
 
 fn category_rank(c: &str) -> u8 {
@@ -44,14 +31,13 @@ fn category_rank(c: &str) -> u8 {
 
 /// GET /api/monitor-apps — 可监控的 App 清单 + 今日用量
 pub async fn get_monitor_apps(State(state): State<Arc<AppState>>) -> Json<Value> {
-    let sets = dpi_source::monitor_sets(&state.db);
-    let discovered = dpi_source::discovered_apps(today_start(), DISCOVERED_LIMIT).await;
+    let sets = monitor_sets::monitor_sets(&state.db);
 
+    // 今日各 App 的判定分钟数（来自 video_windows 的 ACTIVE 行，1 行 ≈ 1 分钟）
+    let today = chrono::Local::now().format("%Y-%m-%d").to_string();
     let mut usage: HashMap<String, (i64, i64)> = HashMap::new();
-    if let Some(rows) = &discovered {
-        for r in rows {
-            usage.insert(r.app.clone(), (r.minutes, r.bytes));
-        }
+    for (app, minutes, bytes) in state.db.get_day_app_usage(&today) {
+        usage.insert(app, (minutes, bytes));
     }
 
     // id -> (label, category, known)
@@ -66,20 +52,6 @@ pub async fn get_monitor_apps(State(state): State<Arc<AppState>>) -> Json<Value>
         entries
             .entry(id.clone())
             .or_insert_with(|| (app_catalog::label_for(&id), app_catalog::category_for(&id).to_string(), false));
-    }
-    if let Some(rows) = &discovered {
-        for r in rows {
-            if entries.contains_key(&r.app) {
-                continue;
-            }
-            if r.bytes < DISCOVERED_MIN_BYTES || app_catalog::is_infra(&r.app) {
-                continue;
-            }
-            entries.insert(
-                r.app.clone(),
-                (app_catalog::label_for(&r.app), app_catalog::category_for(&r.app).to_string(), false),
-            );
-        }
     }
 
     let mut apps: Vec<Value> = entries
@@ -114,7 +86,8 @@ pub async fn get_monitor_apps(State(state): State<Arc<AppState>>) -> Json<Value>
     });
 
     Json(json!({
-        "dpi": dpi_source::is_ready(),
+        // 数据源固定是爱快 L7 应用统计（早期 DPI/MySQL 已移除）
+        "source": "ikuai",
         "apps": apps,
     }))
 }
@@ -139,7 +112,7 @@ pub async fn toggle_monitor_app(
         _ => app_catalog::category_for(&id).to_string(),
     };
 
-    match dpi_source::set_monitored(&state.db, &id, &category, req.enabled) {
+    match monitor_sets::set_monitored(&state.db, &id, &category, req.enabled) {
         Ok(()) => {
             tracing::info!("监控开关：{} ({}) → {}", id, category, req.enabled);
             Json(json!({
@@ -147,7 +120,7 @@ pub async fn toggle_monitor_app(
                 "id": id,
                 "category": category,
                 "enabled": req.enabled,
-                "hint": "最多 30 秒后生效"
+                "hint": "最多 1 分钟生效"
             }))
         }
         Err(e) => Json(json!({"ok": false, "error": e.to_string()})),

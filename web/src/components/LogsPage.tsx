@@ -257,8 +257,8 @@ export default function LogsPage() {
           {["00", "04", "08", "12", "16", "20", "24"].map((h) => <span key={h}>{h}:00</span>)}
         </div>
         {log && !log.dpi && (
-          <p className="text-xs mt-3" style={{ color: "#f59e0b" }}>
-            DPI 未连接：分段明细退化用 kc3 的分钟判定（没有字节数、看不到未监控的 App）。检查 DPI_MYSQL_URL / 3307 端口映射。
+          <p className="text-xs mt-3" style={{ color: "var(--t3)" }}>
+            分段明细来自 kc3 的分钟判定（爱快 L7 只提供当天累计，没有字节细分）：一段的分钟数 = 该 10 分钟内判定为在用的分钟数，不等于钟表走过的 10 分钟。
           </p>
         )}
       </div>

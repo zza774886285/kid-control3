@@ -396,6 +396,31 @@ impl Database {
         }
     }
 
+    /// 当天各 App 的判定分钟数与下载字节（video_windows 的 ACTIVE 行聚合）。
+    /// 1 行 ≈ 1 分钟，供监控开关页展示「今日用量」。
+    pub fn get_day_app_usage(&self, date: &str) -> Vec<(String, i64, i64)> {
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn
+            .prepare(
+                "SELECT activity_type, COUNT(*), COALESCE(SUM(download_bytes), 0) \
+                 FROM video_windows \
+                 WHERE date = ?1 AND video_status = 'ACTIVE' \
+                   AND activity_type NOT IN ('', 'none') \
+                 GROUP BY activity_type",
+            )
+            .unwrap();
+        let rows = stmt
+            .query_map(params![date], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, i64>(2)?,
+                ))
+            })
+            .unwrap();
+        rows.filter_map(|r| r.ok()).collect()
+    }
+
     pub fn get_daily_active_minutes(&self, mac: &str, date: &str) -> (i64, i64, i64) {
         let today = chrono::Local::now().format("%Y-%m-%d").to_string();
         let windows = self.get_video_windows(mac, date);
@@ -404,12 +429,7 @@ impl Database {
         }
 
         if date == today {
-            // ROS 后端：DPI 的连接级区间并集最准（尤其长连接），有就直接采用
-            if let Some(v) = crate::detector::dpi_source::cached(mac) {
-                return v;
-            }
-
-            // 爱快后端：App 增量只覆盖 IPv4 且识别得到的流量，设备走 IPv6 的时段整段缺失；
+            // 爱快 App 增量只覆盖 IPv4 且识别得到的流量，设备走 IPv6 的时段整段缺失；
             // DNS 分钟判定看不到游戏但看得到域名。两者按「分钟」取并集，避免任何一边漏计。
             let mut minutes: std::collections::HashMap<i64, crate::detector::ikuai_usage::Kind> =
                 std::collections::HashMap::new();
@@ -964,7 +984,7 @@ impl Database {
     }
 
     /// 积分兑换原子操作：余额检查 + 扣减 + 记录（同一事务）
-    pub fn exchange_atomic(&self, user_id: i64, points: i64, mac: &str) -> Result<(), String> {
+    pub fn exchange_atomic(&self, user_id: i64, points: i64, _mac: &str) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let balance: i64 = conn.query_row(
             "SELECT COALESCE(SUM(CASE WHEN tx_type='earn' THEN points ELSE -points END), 0)

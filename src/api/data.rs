@@ -116,7 +116,6 @@ pub async fn get_activity_log(
 
     let tablets = state.config.get_tablets();
     let name = tablets.get(&mac).map(|t| t.name.clone()).unwrap_or_default();
-    let sets = crate::detector::dpi_source::monitor_sets(&state.db);
 
     // kc3 自己的分钟判定（1 行 = 1 分钟）
     let windows: Vec<Value> = state
@@ -152,65 +151,10 @@ pub async fn get_activity_log(
 
     let (active_min, video_min, game_min) = state.db.get_daily_active_minutes(&mac, &date);
 
-    // DPI 全量流量（含未监控的 App），10 分钟一桶
-    let mut buckets: Vec<Value> = Vec::new();
-    let mut dpi_ok = false;
-    if let Ok(day) = chrono::NaiveDate::parse_from_str(&date, "%Y-%m-%d") {
-        if let Some(day_start) = day
-            .and_hms_opt(0, 0, 0)
-            .and_then(|dt| dt.and_local_timezone(chrono::Local).single())
-            .map(|dt| dt.timestamp())
-        {
-            const BUCKET: i64 = 600;
-            if let Some(rows) =
-                crate::detector::dpi_source::traffic_buckets(&mac, day_start, day_start + 86400, BUCKET)
-                    .await
-            {
-                dpi_ok = true;
-                let mut grouped: std::collections::BTreeMap<i64, Vec<crate::detector::dpi_source::AppUsageRow>> =
-                    std::collections::BTreeMap::new();
-                for row in rows {
-                    grouped.entry(row.bucket).or_default().push(row);
-                }
-                for (bucket, mut rows) in grouped {
-                    // 规则桶/系统更新类流量（v2_regexp_*、apple、idc_cloud…）不是「在干什么」，直接不展示；
-                    // 整段只剩这类后台流量的桶也一起丢掉
-                    rows.retain(|r| !crate::detector::app_catalog::is_infra(&r.app));
-                    if rows.is_empty() {
-                        continue;
-                    }
-                    rows.sort_by(|a, b| b.minutes.cmp(&a.minutes).then(b.bytes.cmp(&a.bytes)));
-                    let total_min: i64 = rows.iter().map(|r| r.minutes).sum();
-                    let total_bytes: i64 = rows.iter().map(|r| r.bytes).sum();
-                    let apps: Vec<Value> = rows
-                        .iter()
-                        .take(8)
-                        .map(|r| {
-                            json!({
-                                "id": r.app,
-                                "label": crate::detector::app_catalog::label_for(&r.app),
-                                "category": crate::detector::app_catalog::category_for(&r.app),
-                                "monitored": sets.is_monitored(&r.app),
-                                "minutes": r.minutes,
-                                "mb": (r.bytes as f64 / 1048576.0 * 10.0).round() / 10.0,
-                            })
-                        })
-                        .collect();
-                    let start = chrono::DateTime::from_timestamp(bucket, 0)
-                        .map(|d| d.with_timezone(&chrono::Local));
-                    let end = chrono::DateTime::from_timestamp(bucket + BUCKET, 0)
-                        .map(|d| d.with_timezone(&chrono::Local));
-                    buckets.push(json!({
-                        "start": start.map(|d| d.format("%H:%M").to_string()).unwrap_or_default(),
-                        "end": end.map(|d| d.format("%H:%M").to_string()).unwrap_or_default(),
-                        "minutes": total_min,
-                        "mb": (total_bytes as f64 / 1048576.0 * 10.0).round() / 10.0,
-                        "apps": apps,
-                    }));
-                }
-            }
-        }
-    }
+    // 分段明细：没有 DPI MySQL 之后不再有现成桶，直接给空数组，
+    // 前端用 windows（每分钟 1 行）兜底拼 10 分钟段。
+    let buckets: Vec<Value> = Vec::new();
+    let dpi_ok = false;
 
     // 管控事件（封禁/解封/开关/大人模式/加减时间）
     let events: Vec<Value> = state

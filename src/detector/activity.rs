@@ -1,8 +1,6 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 use serde_json;
-use tracing::{debug, warn};
-use crate::models::DomainClassification;
 use super::domain_rules::classify_domains;
 
 const DECAY_WINDOWS: i32 = 10;
@@ -83,39 +81,10 @@ impl ActivityDetector {
             last_active_ts: None,
         });
 
-        // DPI 优先：看「这一分钟是否落在某条目标 App 连接的区间内」（和时长统计同源），
-        // 长连接（如游戏 login/反作弊的 keep-alive）中途不会掉 IDLE，也不受落库延迟影响。
-        // DPI 不可用（未配置/缓存过期/查询失败）时回落到下面的 DNS + 衰减逻辑。
-        let dpi_ok = crate::detector::dpi_source::available();
-        let dpi_app = if dpi_ok {
-            crate::detector::dpi_source::active_at(mac, ts as i64)
-        } else {
-            None
-        };
-        // 诊断：只看家里那两台平板，确认 DPI 判定分支是否命中
-        if mac == "A0:DE:0F:45:2D:39" || mac == "80:5F:C5:31:4D:5E" {
-            tracing::info!(
-                "[dpi] mac={} at={} ok={} app={:?} spans={}",
-                mac, ts as i64, dpi_ok, dpi_app,
-                crate::detector::dpi_source::span_count(mac)
-            );
-        }
-
         let status = if force_idle {
             state.idle_count = DECAY_WINDOWS;
             state.last_active_ts = None;
             "IDLE".to_string()
-        } else if dpi_ok {
-            // DPI 在线：按区间覆盖判定，不在任何区间内就是 IDLE
-            if dpi_app.is_some() {
-                state.idle_count = 0;
-                state.last_active_ts = Some(ts);
-                "ACTIVE".to_string()
-            } else {
-                state.idle_count = DECAY_WINDOWS;
-                state.last_active_ts = None;
-                "IDLE".to_string()
-            }
         } else if signal {
             state.idle_count = 0;
             state.last_active_ts = Some(ts);
@@ -131,10 +100,7 @@ impl ActivityDetector {
         };
 
         let activity_type = if status == "ACTIVE" {
-            match &dpi_app {
-                Some(app) => app.to_lowercase(),
-                None => cls.category.to_lowercase(),
-            }
+            cls.category.to_lowercase()
         } else {
             "none".to_string()
         };

@@ -125,7 +125,7 @@ export interface MonitorApp {
 }
 
 export interface MonitorAppsResponse {
-  dpi: boolean;
+  source: string; // 固定 "ikuai"（爱快 L7 应用统计）
   apps: MonitorApp[];
 }
 

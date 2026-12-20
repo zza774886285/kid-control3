@@ -2,9 +2,7 @@ use axum::extract::State;
 use axum::Json;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
-use tokio::sync::RwLock;
 
-use crate::detector::ip_registry::GameIpRegistry;
 use crate::AppState;
 
 #[derive(Deserialize)]

@@ -51,7 +51,6 @@ function AppRow({
 
 export default function MonitorApps() {
   const [apps, setApps] = useState<MonitorApp[]>([]);
-  const [dpi, setDpi] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
   const [msg, setMsg] = useState("");
@@ -63,7 +62,6 @@ export default function MonitorApps() {
     try {
       const res = await fetchMonitorApps();
       setApps(res.apps);
-      setDpi(res.dpi);
     } catch (e) {
       console.error("加载监控清单失败:", e);
     } finally {
@@ -90,7 +88,7 @@ export default function MonitorApps() {
         setApps((prev) => prev.map((a) => (a.id === app.id ? { ...a, enabled: app.enabled } : a)));
         flash(res?.error || "保存失败");
       } else {
-        flash(`${app.label} ${next ? "开始监控" : "已关闭监控"} · 最多 30 秒生效`);
+        flash(`${app.label} ${next ? "开始监控" : "已关闭监控"} · 最多 1 分钟生效`);
       }
     } catch {
       setApps((prev) => prev.map((a) => (a.id === app.id ? { ...a, enabled: app.enabled } : a)));
@@ -104,12 +102,12 @@ export default function MonitorApps() {
     <div className="rounded-2xl glass p-5">
       <div className="flex items-center justify-between mb-1">
         <h3 className="font-semibold" style={{ color: "var(--t1)" }}>🎬 监控内容</h3>
-        <span className="text-xs" style={{ color: dpi ? "var(--ok)" : "#f59e0b" }}>
-          {dpi ? "DPI 已连接" : loading ? "加载中" : "DPI 未连接（只显示配置）"}
+        <span className="text-xs" style={{ color: "var(--ok)" }}>
+          {loading ? "加载中" : "爱快应用统计已连接"}
         </span>
       </div>
       <p className="text-xs mb-3" style={{ color: "var(--t3)" }}>
-        关掉的 App 不计入时长、也不进时间线。改完最多 30 秒生效，当天已记的分钟数会按新口径重算。
+        关掉的 App 不计入时长、也不进时间线。改完最多 1 分钟生效，当天已记的分钟数会按新口径重算。
       </p>
       {msg && (
         <div className="text-xs mb-2 px-3 py-1.5 rounded-lg" style={{ background: "rgba(59,130,246,0.12)", color: "#93c5fd" }}>

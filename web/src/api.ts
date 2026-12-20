@@ -149,7 +149,7 @@ export async function removeGameDomain(domain: string): Promise<OpResponse> {
 // ============ 监控开关 / 活动日志 ============
 export async function fetchMonitorApps(): Promise<import("./types").MonitorAppsResponse> {
   const { data } = await api.get("/monitor-apps");
-  return { dpi: !!data.dpi, apps: data.apps || [] };
+  return { source: data.source || "ikuai", apps: data.apps || [] };
 }
 
 export async function toggleMonitorApp(id: string, enabled: boolean, category: string) {

@@ -96,7 +96,8 @@ mod tests {
         assert_eq!(category_for("game_unknown"), "game");
     }
 }
-/// 基础设施/规则桶类的「不是内容」流量，出现在发现列表里只会干扰判断
+/// 基础设施/规则桶类的「不是内容」流量，出现在列表里只会干扰判断
+#[allow(dead_code)]
 const INFRA_PREFIXES: &[&str] = &[
     "v2_", "v2", "idc_", "pcdn", "cn_net", "apple", "android_", "windows", "ios_",
     "dns", "connectivity", "http", "tcp", "udp", "icmp", "quic", "ssl", "tls",
@@ -108,6 +109,7 @@ const INFRA_PREFIXES: &[&str] = &[
     "gstatic",
 ];
 
+#[allow(dead_code)]
 pub fn is_infra(app: &str) -> bool {
     let a = app.to_lowercase();
     INFRA_PREFIXES

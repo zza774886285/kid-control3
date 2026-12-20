@@ -7,7 +7,7 @@ on:
     tags: ["ros-*", "ikuai-*"]
 
 env:
-  IMAGE_NAME: kirin1989/kid-control3
+  IMAGE_NAME: kirin1989/kidcontrol3-ikuai
 
 jobs:
   build:
