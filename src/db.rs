@@ -99,6 +99,7 @@ fn warn_unparsed_ts(mac: &str, count: usize) {
 fn summarize_minutes(
     mut minutes: std::collections::HashMap<i64, crate::detector::ikuai_usage::Kind>,
     bridge: i64,
+    attr_window: i64,
 ) -> (i64, i64, i64) {
     use crate::detector::ikuai_usage::Kind;
     if minutes.is_empty() {
@@ -114,6 +115,42 @@ fn summarize_minutes(
                 let kind = minutes.get(&a).copied().unwrap_or(Kind::Other);
                 for m in (a + 1)..b {
                     minutes.entry(m).or_insert(kind);
+                }
+            }
+        }
+    }
+    // 归因填充：判成「在用但没认出 App」（Other）的分钟，若前后 attr_window 分钟内
+    // 只出现过一种类别，就归给它。挂机时游戏只剩心跳小包，爱快认不出包名，
+    // 归因能让游戏分钟数贴近实际（2026-12-20 实测 26 分钟里 15 分钟是 Other）。
+    if attr_window > 0 {
+        let snapshot = minutes.clone();
+        let mut keys: Vec<i64> = snapshot.keys().copied().collect();
+        keys.sort_unstable();
+        for k in keys {
+            if snapshot.get(&k) != Some(&Kind::Other) {
+                continue;
+            }
+            let mut only: Option<Kind> = None;
+            let mut mixed = false;
+            for d in 1..=attr_window {
+                for probe in [k - d, k + d] {
+                    match snapshot.get(&probe) {
+                        Some(kind @ (Kind::Game | Kind::Video)) => {
+                            if let Some(prev) = only {
+                                if prev != *kind {
+                                    mixed = true;
+                                }
+                            } else {
+                                only = Some(*kind);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            if !mixed {
+                if let Some(kind) = only {
+                    minutes.insert(k, kind);
                 }
             }
         }
@@ -555,6 +592,12 @@ impl Database {
             .and_then(|v| v.parse::<i64>().ok())
             .unwrap_or(3)
             .clamp(0, 10);
+        // 归因填充窗口：「在用但没认出 App」的分钟，前后多少分钟内只出现一种 App 就归给它
+        let attr_window = self
+            .get_config("USAGE_ATTR_WINDOW")
+            .and_then(|v| v.parse::<i64>().ok())
+            .unwrap_or(2)
+            .clamp(0, 5);
 
         if date == today {
             // 爱快 App 增量只覆盖 IPv4 且识别得到的流量，设备走 IPv6 的时段整段缺失；
@@ -599,7 +642,7 @@ impl Database {
                 warn_unparsed_ts(mac, unparsed);
             }
             if !minutes.is_empty() {
-                return summarize_minutes(minutes, bridge);
+                return summarize_minutes(minutes, bridge, attr_window);
             }
         }
 
@@ -632,7 +675,7 @@ impl Database {
                 })
                 .or_insert(kind);
         }
-        summarize_minutes(minutes, bridge)
+        summarize_minutes(minutes, bridge, attr_window)
     }
 
     /// 获取一周内每天每台设备的活跃分钟数
@@ -1404,16 +1447,36 @@ mod minute_index_tests {
         for x in [610_i64, 611, 614] {
             m.insert(x, Kind::Game);
         }
-        assert_eq!(summarize_minutes(m.clone(), 0), (3, 0, 3), "不桥接时保留空洞");
-        assert_eq!(summarize_minutes(m.clone(), 1), (3, 0, 3), "空洞 2 分钟 > 1，不补");
-        assert_eq!(summarize_minutes(m.clone(), 2), (5, 0, 5), "空洞 2 分钟补齐");
+        assert_eq!(summarize_minutes(m.clone(), 0, 0), (3, 0, 3), "不桥接时保留空洞");
+        assert_eq!(summarize_minutes(m.clone(), 1, 0), (3, 0, 3), "空洞 2 分钟 > 1，不补");
+        assert_eq!(summarize_minutes(m.clone(), 2, 0), (5, 0, 5), "空洞 2 分钟补齐");
 
         // 再加一段 614 → 620 的空 5 分钟
         let mut m2 = m.clone();
         m2.insert(620, Kind::Video);
-        assert_eq!(summarize_minutes(m2, 3), (6, 1, 5), "只补 ≤3 分钟的空洞");
+        assert_eq!(summarize_minutes(m2, 3, 0), (6, 1, 5), "只补 ≤3 分钟的空洞");
 
-        assert_eq!(summarize_minutes(std::collections::HashMap::new(), 3), (0, 0, 0));
+        assert_eq!(summarize_minutes(std::collections::HashMap::new(), 3, 0), (0, 0, 0));
+    }
+
+    #[test]
+    fn attribution_fills_unidentified_minutes() {
+        use crate::detector::ikuai_usage::Kind;
+        let mut m = std::collections::HashMap::new();
+        m.insert(610_i64, Kind::Game);
+        m.insert(611, Kind::Other);
+        m.insert(612, Kind::Game);
+        // 前后只有游戏 → 中间那分钟归游戏
+        assert_eq!(summarize_minutes(m.clone(), 0, 2), (3, 0, 3));
+        // 关掉归因 → 只有 2 分钟算游戏
+        assert_eq!(summarize_minutes(m.clone(), 0, 0), (3, 0, 2));
+
+        // 前后同时有视频和游戏 → 不猜，保持「未识别」
+        let mut m2 = std::collections::HashMap::new();
+        m2.insert(700_i64, Kind::Game);
+        m2.insert(701, Kind::Other);
+        m2.insert(702, Kind::Video);
+        assert_eq!(summarize_minutes(m2, 0, 2), (3, 1, 1));
     }
 
     #[test]

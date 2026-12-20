@@ -157,6 +157,13 @@ pub async fn get_activity_log(
         .and_then(|v| v.parse::<i64>().ok())
         .unwrap_or(3)
         .clamp(0, 10);
+    // 归因窗口：前端把「未识别」分钟归给前后唯一的 App，和 summary 的分游戏/视频口径一致
+    let attr_window = state
+        .db
+        .get_config("USAGE_ATTR_WINDOW")
+        .and_then(|v| v.parse::<i64>().ok())
+        .unwrap_or(2)
+        .clamp(0, 5);
 
     // 分段明细：没有 DPI MySQL 之后不再有现成桶，直接给空数组，
     // 前端用 windows（每分钟 1 行）兜底拼 10 分钟段。
@@ -177,6 +184,7 @@ pub async fn get_activity_log(
         "date": date,
         "dpi": dpi_ok,
         "bridge": bridge,
+        "attr_window": attr_window,
         "summary": {
             "active_min": active_min,
             "video_min": video_min,

@@ -102,6 +102,7 @@ export default function LogsPage() {
       perSlot.set(idx, mins);
     }
     const slots = new Map<number, Map<string, number>>();
+    const attr = Math.max(0, Math.min(5, log?.attr_window ?? 2));
     for (const [idx, mins] of perSlot) {
       if (bridge > 0) {
         const keys = [...mins.keys()].sort((a, b) => a - b);
@@ -111,6 +112,22 @@ export default function LogsPage() {
             const kind = mins.get(keys[i])!;
             for (let m = keys[i] + 1; m < keys[i + 1]; m++) mins.set(m, kind);
           }
+        }
+      }
+      // 归因：未识别 App 的分钟，前后 attr 分钟内只出现一种具体 App 就归给它
+      // （挂机时游戏只剩心跳小包，爱快认不出包名，这步把游戏分钟数补回来）
+      if (attr > 0) {
+        const snapshot = new Map(mins);
+        for (const [m, key] of snapshot) {
+          if (key !== "__unidentified") continue;
+          const ids = new Set<string>();
+          for (let d = 1; d <= attr; d++) {
+            for (const probe of [m - d, m + d]) {
+              const k = snapshot.get(probe);
+              if (k && k !== "__unidentified") ids.add(k);
+            }
+          }
+          if (ids.size === 1) mins.set(m, [...ids][0]);
         }
       }
       const apps = new Map<string, number>();

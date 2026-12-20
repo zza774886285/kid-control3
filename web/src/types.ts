@@ -168,6 +168,8 @@ export interface ActivityLog {
   dpi: boolean;
   /** 空档桥接阈值（分钟）：前端按同一口径补 10 分钟格子里的短空洞 */
   bridge: number;
+  /** 归因窗口（分钟）：未识别 App 的分钟归给前后唯一的 App */
+  attr_window: number;
   summary: {
     active_min: number;
     video_min: number;
