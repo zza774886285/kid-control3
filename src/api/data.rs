@@ -150,6 +150,13 @@ pub async fn get_activity_log(
         .collect();
 
     let (active_min, video_min, game_min) = state.db.get_daily_active_minutes(&mac, &date);
+    // 空档桥接阈值：前端按同一口径给 10 分钟格子补空洞，前后端数字才对得上
+    let bridge = state
+        .db
+        .get_config("USAGE_BRIDGE_MIN")
+        .and_then(|v| v.parse::<i64>().ok())
+        .unwrap_or(3)
+        .clamp(0, 10);
 
     // 分段明细：没有 DPI MySQL 之后不再有现成桶，直接给空数组，
     // 前端用 windows（每分钟 1 行）兜底拼 10 分钟段。
@@ -169,6 +176,7 @@ pub async fn get_activity_log(
         "name": name,
         "date": date,
         "dpi": dpi_ok,
+        "bridge": bridge,
         "summary": {
             "active_min": active_min,
             "video_min": video_min,

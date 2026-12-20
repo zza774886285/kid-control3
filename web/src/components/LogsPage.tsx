@@ -86,16 +86,35 @@ export default function LogsPage() {
 
   /** DPI 不可用时的兜底：用 kc3 自己的分钟判定拼出 10 分钟段 */
   const windowBuckets = useMemo(() => {
-    const slots = new Map<number, Map<string, number>>();
+    // 每格：slot → (分钟内序号 → App)。先按分钟收集，再按 bridge 阈值补短空洞，
+    // 这样格子的分钟数和上面 summary 的用量口径一致（用户要求 8/10 显示 10/10）。
+    const bridge = Math.max(0, Math.min(10, log?.bridge ?? 3));
+    const perSlot = new Map<number, Map<number, string>>();
     for (const w of log?.windows || []) {
-      // 格子按「在用分钟」计数：识别不出 App 的分钟（none）也算在用，
-      // 否则 10 分钟实际在用只显示 2-3 分钟（2026-12-20 用户反馈）
       if (w.status !== "ACTIVE") continue;
       const idx = slotIndex(w.time);
       if (idx < 0) continue;
+      const [h, m] = w.time.split(":").map((v) => parseInt(v, 10));
+      const minute = h * 60 + m;
       const key = !w.type || w.type === "none" ? "__unidentified" : w.type;
-      const apps = slots.get(idx) || new Map<string, number>();
-      apps.set(key, (apps.get(key) || 0) + 1);
+      const mins = perSlot.get(idx) || new Map<number, string>();
+      mins.set(minute, key);
+      perSlot.set(idx, mins);
+    }
+    const slots = new Map<number, Map<string, number>>();
+    for (const [idx, mins] of perSlot) {
+      if (bridge > 0) {
+        const keys = [...mins.keys()].sort((a, b) => a - b);
+        for (let i = 0; i < keys.length - 1; i++) {
+          const gap = keys[i + 1] - keys[i] - 1;
+          if (gap > 0 && gap <= bridge) {
+            const kind = mins.get(keys[i])!;
+            for (let m = keys[i] + 1; m < keys[i + 1]; m++) mins.set(m, kind);
+          }
+        }
+      }
+      const apps = new Map<string, number>();
+      for (const kind of mins.values()) apps.set(kind, (apps.get(kind) || 0) + 1);
       slots.set(idx, apps);
     }
     return [...slots.entries()]

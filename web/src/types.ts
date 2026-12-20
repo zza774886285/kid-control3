@@ -166,6 +166,8 @@ export interface ActivityLog {
   name: string;
   date: string;
   dpi: boolean;
+  /** 空档桥接阈值（分钟）：前端按同一口径补 10 分钟格子里的短空洞 */
+  bridge: number;
   summary: {
     active_min: number;
     video_min: number;
