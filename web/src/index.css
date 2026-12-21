@@ -73,6 +73,41 @@
   --gradient-bg: linear-gradient(180deg, #f8fafc 0%, #eef2f7 100%);
 }
 
+/* ━━ Buzz 主题（巴斯光年：深空紫 + 荧光绿 + 紫色条纹） ━━ */
+[data-theme="buzz"] {
+  --bg: #120a2a;
+  --bg-card: #1e1240;
+  --bg-solid: #170e33;
+  --border: rgba(167, 139, 250, 0.18);
+  --glass: #1f1445;
+  --glass-b: rgba(167, 139, 250, 0.22);
+  --glow: rgba(163, 230, 53, 0.14);
+
+  --t1: #f5f3ff;
+  --t2: #c4b5fd;
+  --t3: #8b7fb8;
+
+  --acc: #a3e635;
+  --acc-g: rgba(163, 230, 53, 0.45);
+  --acc-g2: rgba(163, 230, 53, 0.16);
+
+  --ok: #4ade80;
+  --err: #fb7185;
+  --err-g: rgba(251, 113, 133, 0.32);
+
+  /* 设备色：巴斯橙 / 巴斯紫 */
+  --hw: #fb923c;
+  --hw-g: rgba(251, 146, 60, 0.4);
+  --hw-b: rgba(251, 146, 60, 0.24);
+
+  --ip: #a78bfa;
+  --ip-g: rgba(167, 139, 250, 0.4);
+  --ip-b: rgba(167, 139, 250, 0.24);
+
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 12px 34px -20px rgba(0, 0, 0, 0.85);
+  --gradient-bg: linear-gradient(180deg, #120a2a 0%, #1b1145 55%, #120a2a 100%);
+}
+
 /* ━━ 基础样式 ━━ */
 body {
   margin: 0;
@@ -104,6 +139,12 @@ body::before {
     radial-gradient(900px 520px at 10% -8%, rgba(8, 145, 178, 0.10), transparent 62%),
     radial-gradient(720px 440px at 94% 4%, rgba(217, 119, 6, 0.06), transparent 60%);
 }
+[data-theme="buzz"] body::before {
+  background:
+    radial-gradient(900px 520px at 8% -8%, rgba(163, 230, 53, 0.14), transparent 60%),
+    radial-gradient(760px 460px at 96% 6%, rgba(139, 92, 246, 0.22), transparent 62%),
+    radial-gradient(860px 620px at 50% 112%, rgba(251, 146, 60, 0.10), transparent 60%);
+}
 #root { position: relative; z-index: 1; }
 
 /* ━━ 面板：实色卡 + 内高光 + 柔和投影（替代原来的玻璃模糊） ━━ */
@@ -120,6 +161,11 @@ body::before {
 }
 [data-theme="light"] .glass {
   background: linear-gradient(165deg, #ffffff 0%, #ffffff 55%, #fbfdff 100%);
+}
+[data-theme="buzz"] .glass {
+  background:
+    linear-gradient(165deg, rgba(167, 139, 250, 0.14) 0%, rgba(167, 139, 250, 0.03) 42%, transparent 72%),
+    #1f1445;
 }
 
 /* 设备卡顶部一道光带，让卡片有"被点亮"的感觉 */

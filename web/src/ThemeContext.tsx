@@ -1,14 +1,29 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from "react";
 
-type Theme = "dark" | "light";
-const ThemeCtx = createContext<{ theme: Theme; toggle: () => void }>({
+/** 主题：dark（深空蓝灰，默认）/ buzz（巴斯光年）/ light（瑞士白） */
+export type Theme = "dark" | "buzz" | "light";
+const THEMES: Theme[] = ["dark", "buzz", "light"];
+
+export const THEME_META: Record<Theme, { label: string; icon: string }> = {
+  dark: { label: "深空", icon: "🌌" },
+  buzz: { label: "巴斯光年", icon: "🚀" },
+  light: { label: "浅色", icon: "☀️" },
+};
+
+const ThemeCtx = createContext<{
+  theme: Theme;
+  setTheme: (t: Theme) => void;
+  cycle: () => void;
+}>({
   theme: "dark",
-  toggle: () => {},
+  setTheme: () => {},
+  cycle: () => {},
 });
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(() => {
-    return (localStorage.getItem("kc3-theme") as Theme) || "dark";
+    const saved = localStorage.getItem("kc3-theme") as Theme | null;
+    return saved && THEMES.includes(saved) ? saved : "dark";
   });
 
   useEffect(() => {
@@ -16,10 +31,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     localStorage.setItem("kc3-theme", theme);
   }, [theme]);
 
+  const cycle = () => setTheme((t) => THEMES[(THEMES.indexOf(t) + 1) % THEMES.length]);
+
   return (
-    <ThemeCtx.Provider
-      value={{ theme, toggle: () => setTheme((t) => (t === "dark" ? "light" : "dark")) }}
-    >
+    <ThemeCtx.Provider value={{ theme, setTheme, cycle }}>
       {children}
     </ThemeCtx.Provider>
   );
