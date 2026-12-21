@@ -155,10 +155,10 @@ export default function Dashboard() {
           { label: "今日总用时", value: `${totalUsage}`, unit: "分钟", color: "var(--acc)" },
           { label: "在线设备", value: `${onlineCount}/${data.devices.length}`, unit: "", color: "var(--ok)" },
           {
-            label: blockedCount > 0 ? "已断网" : "管控正常",
-            value: blockedCount > 0 ? `${blockedCount}` : "—",
-            unit: blockedCount > 0 ? "台" : "",
-            color: blockedCount > 0 ? "var(--err)" : "var(--t2)",
+            label: blockedCount > 0 ? "台已断网" : "管控状态",
+            value: blockedCount > 0 ? `${blockedCount}` : "正常",
+            unit: "",
+            color: blockedCount > 0 ? "var(--err)" : "var(--ok)",
           },
         ];
         return (
