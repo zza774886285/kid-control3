@@ -171,8 +171,8 @@ export default function Dashboard() {
               <div key={k.label} className="glass rounded-2xl px-4 py-3">
                 <div className="text-[11px]" style={{ color: "var(--t3)" }}>{k.label}</div>
                 <div className="flex items-baseline gap-1 mt-1">
-                  <span className="text-2xl font-bold font-mono" style={{ color: k.color }}>{k.value}</span>
-                  {k.unit && <span className="text-xs" style={{ color: "var(--t3)" }}>{k.unit}</span>}
+                  <span className="text-2xl font-bold font-mono whitespace-nowrap" style={{ color: k.color }}>{k.value}</span>
+                  {k.unit && <span className="text-xs whitespace-nowrap" style={{ color: "var(--t3)" }}>{k.unit}</span>}
                 </div>
               </div>
             ))}
@@ -240,7 +240,7 @@ export default function Dashboard() {
 
               <div className="relative z-10">
                 {/* 设备头部 */}
-                <div className="flex items-center justify-between mb-4">
+                <div className="flex items-start justify-between mb-4">
                   <div className="flex items-center gap-3">
                     <div
                       className="w-10 h-10 rounded-xl flex items-center justify-center text-lg"
