@@ -41,8 +41,12 @@ export default function Layout() {
     <div className="min-h-screen">
       {/* ━━ 桌面左侧竖导航：fixed 固定，滚动页面不动 ━━ */}
       <aside
-        className="hidden md:flex md:flex-col fixed left-0 top-0 h-screen w-[208px] z-40 glass"
-        style={{ borderRight: "1px solid var(--glass-b)", borderRadius: 0 }}
+        className="hidden md:flex md:flex-col left-0 top-0 h-screen w-[208px] z-40 glass"
+        style={{
+          position: "fixed",
+          borderRight: "1px solid var(--glass-b)",
+          borderRadius: 0,
+        }}
       >
         <div className="px-5 h-16 flex items-center gap-2 shrink-0">
           <span className="text-lg">📱</span>
@@ -95,8 +99,12 @@ export default function Layout() {
       <div className="flex-1 min-w-0 flex flex-col md:pl-[208px]">
         {/* ━━ 手机顶部导航 ━━ */}
         <header
-          className="md:hidden sticky top-0 z-50 glass"
-          style={{ borderBottom: "1px solid var(--glass-b)", borderRadius: 0 }}
+          className="md:hidden top-0 z-50 glass"
+          style={{
+            position: "sticky",
+            borderBottom: "1px solid var(--glass-b)",
+            borderRadius: 0,
+          }}
         >
           <div className="px-4 flex items-center justify-between h-14">
             <div className="flex items-center gap-2">
