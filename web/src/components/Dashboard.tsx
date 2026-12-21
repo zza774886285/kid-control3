@@ -500,8 +500,8 @@ export default function Dashboard() {
                       const bg = isActive
                         ? dc.slot
                         : isNoData
-                          ? "rgba(255,255,255,0.02)"
-                          : "rgba(255,255,255,0.08)";
+                          ? "rgba(255,255,255,0.04)"
+                          : "var(--slot-idle)";
                       return (
                         <div
                           key={i}

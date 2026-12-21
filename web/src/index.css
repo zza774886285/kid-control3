@@ -48,6 +48,7 @@
   --ring-ip: var(--ip);
   --slot-hw: var(--hw);
   --slot-ip: var(--ip);
+  --slot-idle: rgba(255, 255, 255, 0.08);
 
   --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 30px -18px rgba(0, 0, 0, 0.7);
   --gradient-bg: linear-gradient(165deg, #070d1c 0%, #101c38 45%, #091a24 100%);
@@ -83,6 +84,8 @@
   --ip: #0284c7;
   --ip-g: rgba(2, 132, 199, 0.16);
   --ip-b: rgba(2, 132, 199, 0.12);
+
+  --slot-idle: rgba(15, 23, 42, 0.10);
 
   --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -18px rgba(15, 23, 42, 0.35);
   --gradient-bg: linear-gradient(180deg, #f8fafc 0%, #eef2f7 100%);
@@ -122,8 +125,10 @@
   /* 巴斯主题：环形与时间轴用白色系唱主角，设备色退到描边 */
   --ring-hw: #ffffff;
   --ring-ip: #ede9fe;
-  --slot-hw: #ffffff;
-  --slot-ip: #c4b5fd;
+  /* 时间轴：楷依（iPad→ip）= 巴斯紫，芓翕（华为→hw）= 巴斯绿 */
+  --slot-hw: #a3e635;
+  --slot-ip: #a78bfa;
+  --slot-idle: rgba(255, 255, 255, 0.16);
 
   --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 12px 34px -20px rgba(0, 0, 0, 0.85);
   --gradient-bg: linear-gradient(165deg, #0b0618 0%, #1a0f35 45%, #0d0a1e 100%);
