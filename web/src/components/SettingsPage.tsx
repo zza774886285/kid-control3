@@ -15,6 +15,22 @@ interface TabletInfo {
 const glassInput =
   "w-full rounded-xl px-3 py-1.5 text-sm outline-none transition-all duration-200";
 
+function GroupHeader({ n, title, desc }: { n: string; title: string; desc: string }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span
+        className="w-5 h-5 rounded-md flex items-center justify-center text-[11px] font-bold shrink-0 font-mono"
+        style={{ background: "var(--acc-g2)", color: "var(--acc)", border: "1px solid var(--acc-g)" }}
+      >
+        {n}
+      </span>
+      <span className="text-[13px] font-semibold shrink-0" style={{ color: "var(--t1)" }}>{title}</span>
+      <span className="text-[11px] truncate" style={{ color: "var(--t3)" }}>{desc}</span>
+      <span className="flex-1 h-px" style={{ background: "var(--border)" }} />
+    </div>
+  );
+}
+
 function GameIpManager() {
   const [domains, setDomains] = useState<string[]>([]);
   const [ips, setIps] = useState<GameIpEntry[]>([]);
@@ -316,12 +332,14 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-2xl mx-auto">
+    <div className="space-y-8 max-w-2xl mx-auto">
       <h2 className="text-xl font-bold tracking-tight" style={{ color: "var(--t1)" }}>
         ⚙️ 设置
       </h2>
 
-      {/* 设备管理 */}
+      <section className="space-y-3">
+        <GroupHeader n="1" title="设备" desc="每台平板的名字、MAC 和到点断网时间" />
+        {/* 设备管理 */}
       <div className="rounded-2xl glass p-5">
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-[15px] font-semibold" style={{ color: "var(--t1)" }}>📱 设备管理</h3>
@@ -409,6 +427,10 @@ export default function SettingsPage() {
           )}
         </div>
       </div>
+      </section>
+
+      <section className="space-y-3">
+        <GroupHeader n="2" title="限时规则" desc="每天给多少分钟，以及假期怎么算" />
 
       {/* 假期模式 */}
       <div className="rounded-2xl glass p-5">
@@ -455,6 +477,10 @@ export default function SettingsPage() {
           </div>
         </div>
       </div>
+      </section>
+
+      <section className="space-y-3">
+        <GroupHeader n="3" title="识别与采集" desc="哪些 App 计入时长、游戏 IP 库、采集频率" />
 
       {/* DNS 采集间隔 */}
       <div className="rounded-2xl glass p-5">
@@ -478,9 +504,13 @@ export default function SettingsPage() {
 
       {/* 游戏 IP 管理 */}
       <GameIpManager />
+      </section>
 
       {/* 保存按钮 */}
-      <div className="flex items-center gap-3">
+      <div
+        className="flex items-center gap-3 sticky bottom-0 py-3 -mx-1 px-1"
+        style={{ background: "linear-gradient(180deg, transparent, var(--bg) 35%)" }}
+      >
         <button
           onClick={handleSave}
           disabled={saving}
