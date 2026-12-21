@@ -106,7 +106,7 @@
   --ip-b: rgba(168, 85, 247, 0.2);
 
   --shadow-card: 0 1px 2px rgba(27, 27, 47, 0.05), 0 12px 28px -20px rgba(27, 27, 47, 0.35);
-  --gradient-bg: linear-gradient(170deg, #eef4ff 0%, #f4f7fb 42%, #f6fbee 100%);
+  --gradient-bg: linear-gradient(165deg, #dfe8fb 0%, #e9eefc 42%, #e6f4e0 100%);
 }
 
 /* ━━ 基础样式 ━━ */
