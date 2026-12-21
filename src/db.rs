@@ -121,33 +121,33 @@ fn summarize_minutes(
             }
         }
     }
-    // 噪音过滤：孤立短段（≤ noise_max 分钟，且前后 noise_gap 分钟内没有别的活跃段）
-    // 视为锁屏时 App 后台刷新的心跳，不计入用量。
-    // 2026-12-21 实测：锁屏时小红书刷一次头像域名，衰减窗口留下 3 分钟尾巴，前后一小时都没用。
+    // 噪音过滤：按「10 分钟窗口」判定弱证据（2026-12-21 定案）
+    // 窗口内活跃 ≤ noise_max 分钟，且前后相邻窗口也 ≤ noise_max → 视为锁屏时的
+    // App 后台心跳/推送，整窗丢弃。noise_gap 现在表示窗口宽度（分钟），默认 10。
+    //
+    // 旧规则是「孤立短段」：要求前后 noise_gap 分钟内完全没有活跃。实测失效——
+    // 后台心跳每隔 5-9 分钟就冒一次，各段互相佐证，谁也丢不掉，账面因此虚高
+    // （2026-12-21 芓翕 34 分钟真实证据被记成 57 分钟）。
     if noise_max > 0 {
-        let mut keys: Vec<i64> = minutes.keys().copied().collect();
-        keys.sort_unstable();
-        let mut segs: Vec<(i64, i64)> = Vec::new();
-        for k in keys {
-            match segs.last_mut() {
-                Some((_, end)) if k - *end <= 1 => *end = k,
-                _ => segs.push((k, k)),
-            }
+        let win = if noise_gap > 0 { noise_gap } else { 10 };
+        let mut buckets: std::collections::BTreeMap<i64, Vec<i64>> =
+            std::collections::BTreeMap::new();
+        for &m in minutes.keys() {
+            buckets.entry(m.div_euclid(win)).or_default().push(m);
         }
+        let idx: Vec<i64> = buckets.keys().copied().collect();
         let mut drop_minutes: Vec<i64> = Vec::new();
-        for i in 0..segs.len() {
-            let (start, end) = segs[i];
-            if end - start + 1 > noise_max {
+        for &k in &idx {
+            let cur = buckets.get(&k).map(|v| v.len() as i64).unwrap_or(0);
+            if cur > noise_max {
                 continue;
             }
-            let prev_gap = if i > 0 { start - segs[i - 1].1 - 1 } else { i64::MAX };
-            let next_gap = if i + 1 < segs.len() {
-                segs[i + 1].0 - end - 1
-            } else {
-                i64::MAX
-            };
-            if prev_gap >= noise_gap && next_gap >= noise_gap {
-                drop_minutes.extend(start..=end);
+            let prev = buckets.get(&(k - 1)).map(|v| v.len() as i64).unwrap_or(0);
+            let next = buckets.get(&(k + 1)).map(|v| v.len() as i64).unwrap_or(0);
+            if prev <= noise_max && next <= noise_max {
+                if let Some(v) = buckets.get(&k) {
+                    drop_minutes.extend(v.iter().copied());
+                }
             }
         }
         for m in drop_minutes {
@@ -634,7 +634,7 @@ impl Database {
             .and_then(|v| v.parse::<i64>().ok())
             .unwrap_or(2)
             .clamp(0, 5);
-        // 噪音过滤：孤立 ≤N 分钟、且前后 M 分钟内无其他活跃段 → 视为后台心跳丢弃
+        // 噪音过滤：按 M 分钟窗口判定弱证据——窗口内活跃 ≤N 分钟且前后窗口也 ≤N 就整窗丢弃
         let noise_max = self
             .get_config("USAGE_NOISE_MAX_MIN")
             .and_then(|v| v.parse::<i64>().ok())
@@ -1527,23 +1527,38 @@ mod minute_index_tests {
     }
 
     #[test]
-    fn noise_filter_drops_isolated_short_segment() {
+    fn noise_filter_drops_weak_window_chain() {
         use crate::detector::ikuai_usage::Kind;
-        // 454..=456 三分钟孤立（前后一小时都没有活跃）→ 视为后台心跳丢掉
+        // 600..=602（10 分钟窗口 600-609 内 3 分钟），前后窗口都空 → 弱证据链，丢弃
         let mut m = std::collections::HashMap::new();
-        for x in 454_i64..=456 {
+        for x in 600_i64..=602 {
             m.insert(x, Kind::Game);
         }
-        assert_eq!(summarize_minutes(m.clone(), 0, 0, 3, 10), (0, 0, 0));
+        assert_eq!(summarize_minutes(m.clone(), 0, 0, 3, 10), (0, 0, 0), "孤立弱窗口应丢弃");
         // 关掉噪音过滤 → 照常计 3 分钟
         assert_eq!(summarize_minutes(m.clone(), 0, 0, 0, 10), (3, 0, 3));
 
-        // 前面那个短段紧跟着一段长活跃（间隔 3 分钟 < 10）→ 短段保留
+        // 同类弱窗口，但隔 10 分钟就有一个强窗口（620-629 有 10 分钟）→
+        // 相邻窗口 610-619 是空的，弱窗口仍被判为孤立而丢弃，只保留强窗口
         let mut m2 = m.clone();
-        for x in 460_i64..=470 {
+        for x in 620_i64..=629 {
             m2.insert(x, Kind::Game);
         }
-        assert_eq!(summarize_minutes(m2, 0, 0, 3, 10), (14, 0, 14));
+        assert_eq!(summarize_minutes(m2, 0, 0, 3, 10), (10, 0, 10), "隔一个空窗口仍算孤立");
+
+        // 连续弱窗口链（每隔 5 分钟冒 1 分钟，模拟后台心跳）→ 整条丢弃
+        let mut m3 = std::collections::HashMap::new();
+        for x in [600_i64, 605, 610, 615, 620, 625] {
+            m3.insert(x, Kind::Video);
+        }
+        assert_eq!(summarize_minutes(m3, 0, 0, 3, 10), (0, 0, 0), "心跳链应整条丢弃");
+
+        // 真玩 8 分钟 → 窗口内 8 > 3，强证据，全部保留
+        let mut m4 = std::collections::HashMap::new();
+        for x in 600_i64..=607 {
+            m4.insert(x, Kind::Game);
+        }
+        assert_eq!(summarize_minutes(m4, 0, 0, 3, 10), (8, 0, 8), "真玩游戏不能被过滤");
     }
 
     #[test]
