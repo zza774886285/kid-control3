@@ -292,11 +292,11 @@ export default function LogsPage() {
             );
           })}
         </div>
-        <div className="flex justify-between mt-1 text-[10px]" style={{ color: "var(--t3)" }}>
+        <div className="flex justify-between mt-1 text-[11px] font-mono" style={{ color: "var(--t3)" }}>
           {["00", "04", "08", "12", "16", "20", "24"].map((h) => <span key={h}>{h}:00</span>)}
         </div>
         {log && !log.dpi && (
-          <p className="text-xs mt-3" style={{ color: "var(--t3)" }}>
+          <p className="text-xs mt-3 leading-relaxed" style={{ color: "var(--t2)" }}>
             分段明细来自 kc3 的分钟判定（爱快 L7 只提供当天累计，没有字节细分）：一段的分钟数 = 该 10 分钟内判定为在用的分钟数，不等于钟表走过的 10 分钟。
           </p>
         )}
@@ -325,26 +325,32 @@ export default function LogsPage() {
                 className="rounded-xl px-3 py-2"
                 style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}
               >
-                <div className="flex items-center gap-2 mb-1.5">
-                  <span className="text-xs font-mono" style={{ color: "var(--t2)" }}>{b.start}–{b.end}</span>
-                  <span className="text-[11px]" style={{ color: "var(--t3)" }}>{b.minutes} 分钟 · {fmtMb(b.mb)}</span>
+                <div className="flex items-baseline gap-3">
+                  <span className="text-xs font-mono tabular-nums shrink-0 w-[96px]" style={{ color: "var(--t3)" }}>{b.start}–{b.end}</span>
+                  <span className="text-base font-semibold font-mono tabular-nums leading-none" style={{ color: "var(--t1)" }}>
+                    {b.minutes}
+                    <span className="text-[11px] font-normal ml-1" style={{ color: "var(--t3)" }}>分钟</span>
+                  </span>
+                  {b.mb > 0 && (
+                    <span className="text-[11px] font-mono tabular-nums ml-auto" style={{ color: "var(--t3)" }}>{fmtMb(b.mb)}</span>
+                  )}
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-2 mt-2">
                   {(b.apps || []).map((a) => {
                     const color = CATEGORY_COLOR[a.category] || CATEGORY_COLOR.other;
                     return (
                       <span
                         key={a.id}
-                        className="text-[11px] px-2 py-0.5 rounded-full"
+                        className="text-xs px-2.5 py-0.5 rounded-full"
                         title={`${a.id}｜${a.minutes} 分钟 / ${a.mb} MB`}
                         style={{
-                          color: a.monitored ? color : "var(--t3)",
+                          color: a.monitored ? color : "var(--t2)",
                           background: a.monitored ? `${color}22` : "rgba(255,255,255,0.04)",
                           border: `1px solid ${a.monitored ? `${color}55` : "rgba(255,255,255,0.07)"}`,
-                          opacity: a.monitored ? 1 : 0.75,
+                          opacity: a.monitored ? 1 : 0.85,
                         }}
                       >
-                        {a.label} {a.minutes}分
+                        {a.label} <span className="font-mono tabular-nums">{a.minutes}</span>分
                       </span>
                     );
                   })}
