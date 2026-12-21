@@ -139,7 +139,7 @@ function GameIpManager() {
                 {ip.label && <span style={{ color: "var(--t3)" }}>({ip.label})</span>}
               </div>
               <button onClick={() => handleRemoveIp(ip.addr)}
-                className="cursor-pointer transition-colors" style={{ color: "rgba(239,68,68,0.6)" }}>删除</button>
+                className="cursor-pointer transition-colors" style={{ color: "rgba(248,113,113,0.9)" }}>删除</button>
             </div>
           ))}
           {manualIps.length === 0 && (
@@ -196,7 +196,7 @@ function GameIpManager() {
                   {ip.first_seen && <span style={{ color: "var(--t3)" }}>{ip.first_seen}</span>}
                 </div>
                 <button onClick={() => handleRemoveIp(ip.addr)}
-                  className="cursor-pointer transition-colors" style={{ color: "rgba(239,68,68,0.6)" }}>删除</button>
+                  className="cursor-pointer transition-colors" style={{ color: "rgba(248,113,113,0.9)" }}>删除</button>
               </div>
             ))}
             {visibleAuto.length === 0 && (
@@ -359,7 +359,7 @@ export default function SettingsPage() {
                 <button
                   onClick={() => removeTablet(mac)}
                   className="text-xs cursor-pointer transition-colors"
-                  style={{ color: "rgba(239,68,68,0.6)" }}
+                  style={{ color: "rgba(248,113,113,0.9)" }}
                 >
                   删除
                 </button>

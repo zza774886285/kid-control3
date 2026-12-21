@@ -602,7 +602,7 @@ function AdminView({ balances, pendingRequests, balancesMap, onApprove, onSwitch
               return (
                 <div
                   key={r.id}
-                  className="flex items-center justify-between p-3 rounded-xl"
+                  className="flex items-center justify-between p-3.5 rounded-xl"
                   style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.04)" }}
                 >
                   <div className="flex items-center gap-3">
