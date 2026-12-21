@@ -106,7 +106,7 @@
   --ip-b: rgba(168, 85, 247, 0.2);
 
   --shadow-card: 0 1px 2px rgba(27, 27, 47, 0.05), 0 12px 28px -20px rgba(27, 27, 47, 0.35);
-  --gradient-bg: linear-gradient(175deg, #ffffff 0%, #f2f4fa 45%, #eef1f8 100%);
+  --gradient-bg: linear-gradient(170deg, #eef4ff 0%, #f4f7fb 42%, #f6fbee 100%);
 }
 
 /* ━━ 基础样式 ━━ */
@@ -165,11 +165,34 @@ body::before {
 }
 [data-theme="buzz"] .glass {
   background:
-    linear-gradient(170deg, #ffffff 0%, #ffffff 60%, #fbfaff 100%);
+    linear-gradient(168deg, #ffffff 0%, #fdfefb 52%, #f5faec 100%);
   border-color: rgba(139, 92, 246, 0.14);
+}
+[data-theme="buzz"] header.glass {
+  background: linear-gradient(115deg, #fbfdff 0%, #f6f1ff 55%, #f4fbee 100%);
 }
 [data-theme="buzz"] .glass::before {
   background: linear-gradient(90deg, transparent, rgba(168, 85, 247, 0.18), transparent);
+}
+/* KPI 三格各带一点巴斯配色，压住大片白 */
+[data-theme="buzz"] .kpi-grid > div:nth-child(1) {
+  background: linear-gradient(160deg, #efffe0 0%, #ffffff 78%);
+  border-color: rgba(101, 163, 13, 0.2);
+}
+[data-theme="buzz"] .kpi-grid > div:nth-child(2) {
+  background: linear-gradient(160deg, #f7eeff 0%, #ffffff 78%);
+  border-color: rgba(168, 85, 247, 0.2);
+}
+[data-theme="buzz"] .kpi-grid > div:nth-child(3) {
+  background: linear-gradient(160deg, #fff6e6 0%, #ffffff 78%);
+  border-color: rgba(245, 158, 11, 0.22);
+}
+/* 设备卡也按设备色带一点底，避免整页都是纯白 */
+[data-theme="buzz"] .glass.glow-hw {
+  background: linear-gradient(168deg, #fff8ea 0%, #ffffff 72%);
+}
+[data-theme="buzz"] .glass.glow-ip {
+  background: linear-gradient(168deg, #f8f2ff 0%, #ffffff 72%);
 }
 
 /* 设备卡顶部一道光带，让卡片有"被点亮"的感觉 */

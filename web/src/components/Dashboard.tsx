@@ -162,7 +162,7 @@ export default function Dashboard() {
           },
         ];
         return (
-          <div className="grid grid-cols-3 gap-3">
+          <div className="kpi-grid grid grid-cols-3 gap-3">
             {kpis.map((k) => (
               <div key={k.label} className="glass rounded-2xl px-4 py-3">
                 <div className="text-[11px]" style={{ color: "var(--t3)" }}>{k.label}</div>
@@ -195,8 +195,12 @@ export default function Dashboard() {
           const remainMin =
             limitMin === null ? null : Math.max(limitMin - usageMin, 0);
           const over = limitMin !== null && usageMin >= limitMin;
-          const pctUsed =
-            limitMin && limitMin > 0 ? Math.min((usageMin / limitMin) * 100, 100) : over ? 100 : 0;
+          // 环填「剩余」比例：越玩越短，超限时整环变红（提示已用完）
+          const pctRemain =
+            limitMin && limitMin > 0
+              ? Math.max(0, Math.min(((limitMin - usageMin) / limitMin) * 100, 100))
+              : 0;
+          const ringPct = over ? 100 : pctRemain;
           const isPaused = data?.config?.[`PAUSE_${dev.mac.toUpperCase()}`] === "true";
           const isBlocked = data?.config?.[`SWITCH_${dev.mac.toUpperCase()}`] === "false";
 
@@ -263,7 +267,7 @@ export default function Dashboard() {
                     <div
                       className="relative w-[72px] h-[72px] rounded-full grid place-items-center"
                       style={{
-                        background: `conic-gradient(${over ? "var(--err)" : dc.c} ${pctUsed}%, rgba(148,163,184,0.14) 0)`,
+                        background: `conic-gradient(${over ? "var(--err)" : dc.c} ${ringPct}%, rgba(148,163,184,0.14) 0)`,
                         boxShadow: over ? "0 0 18px rgba(239,68,68,0.35)" : `0 0 18px ${dc.g}`,
                       }}
                     >
