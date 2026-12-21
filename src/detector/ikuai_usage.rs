@@ -46,6 +46,8 @@ struct Snapshot {
     last_minute: i64,
     /// 上一轮采样时刻（epoch 秒），用于新鲜度判断
     last_sample_ts: i64,
+    /// 跨天后到这个分钟之前不判定：爱快统计滞后 1~2 分钟，跨天那几轮报的仍是昨天尾巴
+    skip_until_minute: i64,
     /// mac(大写) -> app 名 -> 当天累计字节
     totals: HashMap<String, HashMap<String, i64>>,
     /// mac(大写) -> 分钟 -> 类别
@@ -58,6 +60,7 @@ impl Snapshot {
             day: Local::now().date_naive(),
             last_minute: 0,
             last_sample_ts: 0,
+            skip_until_minute: 0,
             totals: HashMap::new(),
             minutes: HashMap::new(),
         }
@@ -70,6 +73,9 @@ impl Snapshot {
             self.totals.clear();
             self.minutes.clear();
             self.last_minute = 0;
+            // 爱快统计滞后 1~2 分钟，跨天后头几轮报的仍是昨天的尾巴，
+            // 不跳过就会把昨天的流量记到新一天开头（2026-12-21 00:01 实测）
+            self.skip_until_minute = Local::now().timestamp() / 60 + 2;
         }
     }
 }
@@ -235,7 +241,7 @@ async fn sample_once(db: &std::sync::Arc<Database>, router: &RouterClient) {
         // 本轮有目标 App 增量 → 把上一轮到本轮之间的分钟都标成该类别
         let mut newly_marked: Vec<i64> = Vec::new();
         let mut marked_app: &'static str = "";
-        if !first_round && !hits.is_empty() {
+        if !first_round && !hits.is_empty() && minute >= snap.skip_until_minute {
             // 同一分钟多种类别时游戏优先，避免「边看视频边玩」被算成两类
             let kind = if hits.iter().any(|(k, _)| *k == Kind::Game) {
                 Kind::Game

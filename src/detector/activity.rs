@@ -3,7 +3,20 @@ use std::sync::Mutex;
 use serde_json;
 use super::domain_rules::classify_domains;
 
-const DECAY_WINDOWS: i32 = 10;
+/// 衰减窗口默认值：命中一次目标域名后，后续多少分钟仍算 ACTIVE。
+///
+/// 原来是 10 分钟，锁屏时 App 后台刷新一次头像/推荐接口就能把之后 10 分钟全记成
+/// 「在用」（2026-12-21 实测：07:34 一次 xhscdn 头像请求 → 07:34–07:44 全 ACTIVE，
+/// 8:07 又一次 → 再 11 分钟）。真人在用时每分钟都有新请求，2 分钟足够接上；
+/// 游戏长连接由爱快 App 增量单独兜底，不依赖衰减。
+const DECAY_WINDOWS_DEFAULT: i32 = 2;
+
+fn decay_windows(db: &crate::db::Database) -> i32 {
+    db.get_config("USAGE_DECAY_MIN")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(DECAY_WINDOWS_DEFAULT)
+        .clamp(0, 10)
+}
 const BW_THRESHOLD: i64 = 50_000;
 
 struct DeviceState {
@@ -81,21 +94,22 @@ impl ActivityDetector {
             last_active_ts: None,
         });
 
+        let decay = decay_windows(db);
         let status = if force_idle {
-            state.idle_count = DECAY_WINDOWS;
+            state.idle_count = decay;
             state.last_active_ts = None;
             "IDLE".to_string()
         } else if signal {
             state.idle_count = 0;
             state.last_active_ts = Some(ts);
             "ACTIVE".to_string()
-        } else if state.last_active_ts.is_some() && state.idle_count < DECAY_WINDOWS {
+        } else if state.last_active_ts.is_some() && state.idle_count < decay {
             // 衰减路径：之前活跃过，衰减计数器还没满 → 继续算 ACTIVE
             state.idle_count += 1;
             "ACTIVE".to_string()
         } else {
             // 超过衰减窗口，或从未活跃过 → IDLE
-            state.idle_count = DECAY_WINDOWS;
+            state.idle_count = decay;
             "IDLE".to_string()
         };
 
