@@ -38,6 +38,8 @@ function deviceColor(name: string) {
       c: "var(--hw)",
       g: "var(--hw-g)",
       b: "var(--hw-b)",
+      ring: "var(--ring-hw)",
+      slot: "var(--slot-hw)",
       icon: "📱",
       css: "hw",
     };
@@ -46,6 +48,8 @@ function deviceColor(name: string) {
     c: "var(--ip)",
     g: "var(--ip-g)",
     b: "var(--ip-b)",
+    ring: "var(--ring-ip)",
+    slot: "var(--slot-ip)",
     icon: "📺",
     css: "ip",
   };
@@ -267,7 +271,7 @@ export default function Dashboard() {
                     <div
                       className="relative w-[72px] h-[72px] rounded-full grid place-items-center"
                       style={{
-                        background: `conic-gradient(${over ? "var(--err)" : dc.c} ${ringPct}%, rgba(148,163,184,0.14) 0)`,
+                        background: `conic-gradient(${over ? "var(--err)" : dc.ring} ${ringPct}%, rgba(148,163,184,0.14) 0)`,
                         boxShadow: over ? "0 0 18px rgba(239,68,68,0.35)" : `0 0 18px ${dc.g}`,
                       }}
                     >
@@ -494,7 +498,7 @@ export default function Dashboard() {
                       const isActive = slot.status === "ACTIVE";
                       const isNoData = slot.status === "NODATA";
                       const bg = isActive
-                        ? dc.c
+                        ? dc.slot
                         : isNoData
                           ? "rgba(255,255,255,0.02)"
                           : "rgba(255,255,255,0.08)";
@@ -505,8 +509,9 @@ export default function Dashboard() {
                           style={{
                             background: bg,
                             border: isActive
-                              ? `1px solid ${dc.c}`
+                              ? `1px solid ${dc.slot}`
                               : "1px solid rgba(255,255,255,0.04)",
+                            boxShadow: isActive ? `0 0 8px ${dc.g}` : "none",
                           }}
                           title={`${slot.time} — ${slot.status === "ACTIVE" ? slot.type : slot.status === "IDLE" ? "空闲" : slot.status === "BLOCKED" ? "已限制" : "无数据"}`}
                         />

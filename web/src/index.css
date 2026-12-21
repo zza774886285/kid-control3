@@ -43,6 +43,12 @@
   --ip-g: rgba(56, 189, 248, 0.35);
   --ip-b: rgba(56, 189, 248, 0.2);
 
+  /* 环形与时间轴方块的颜色（暗色主题跟设备色，巴斯主题用白/淡紫） */
+  --ring-hw: var(--hw);
+  --ring-ip: var(--ip);
+  --slot-hw: var(--hw);
+  --slot-ip: var(--ip);
+
   --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 30px -18px rgba(0, 0, 0, 0.7);
   --gradient-bg: linear-gradient(165deg, #070d1c 0%, #101c38 45%, #091a24 100%);
 }
@@ -112,6 +118,12 @@
   --ip: #a78bfa;
   --ip-g: rgba(167, 139, 250, 0.38);
   --ip-b: rgba(167, 139, 250, 0.22);
+
+  /* 巴斯主题：环形与时间轴用白色系唱主角，设备色退到描边 */
+  --ring-hw: #ffffff;
+  --ring-ip: #ede9fe;
+  --slot-hw: #ffffff;
+  --slot-ip: #c4b5fd;
 
   --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 12px 34px -20px rgba(0, 0, 0, 0.85);
   --gradient-bg: linear-gradient(165deg, #0b0618 0%, #1a0f35 45%, #0d0a1e 100%);
@@ -358,6 +370,12 @@ body::before {
 }
 [data-theme="buzz"] .glass .font-mono {
   text-shadow: 0 0 22px rgba(163, 230, 53, 0.25);
+}
+
+/* ━━ 等宽类：数字保持等宽对齐，中文仍用微米黑 ━━ */
+body .font-mono {
+  font-family: 'WenQuanYi Micro Hei', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ━━ Scrollbar ━━ */

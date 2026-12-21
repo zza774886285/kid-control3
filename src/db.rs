@@ -100,6 +100,8 @@ fn summarize_minutes(
     mut minutes: std::collections::HashMap<i64, crate::detector::ikuai_usage::Kind>,
     bridge: i64,
     attr_window: i64,
+    noise_max: i64,
+    noise_gap: i64,
 ) -> (i64, i64, i64) {
     use crate::detector::ikuai_usage::Kind;
     if minutes.is_empty() {
@@ -119,6 +121,40 @@ fn summarize_minutes(
             }
         }
     }
+    // 噪音过滤：孤立短段（≤ noise_max 分钟，且前后 noise_gap 分钟内没有别的活跃段）
+    // 视为锁屏时 App 后台刷新的心跳，不计入用量。
+    // 2026-12-21 实测：锁屏时小红书刷一次头像域名，衰减窗口留下 3 分钟尾巴，前后一小时都没用。
+    if noise_max > 0 {
+        let mut keys: Vec<i64> = minutes.keys().copied().collect();
+        keys.sort_unstable();
+        let mut segs: Vec<(i64, i64)> = Vec::new();
+        for k in keys {
+            match segs.last_mut() {
+                Some((_, end)) if k - *end <= 1 => *end = k,
+                _ => segs.push((k, k)),
+            }
+        }
+        let mut drop_minutes: Vec<i64> = Vec::new();
+        for i in 0..segs.len() {
+            let (start, end) = segs[i];
+            if end - start + 1 > noise_max {
+                continue;
+            }
+            let prev_gap = if i > 0 { start - segs[i - 1].1 - 1 } else { i64::MAX };
+            let next_gap = if i + 1 < segs.len() {
+                segs[i + 1].0 - end - 1
+            } else {
+                i64::MAX
+            };
+            if prev_gap >= noise_gap && next_gap >= noise_gap {
+                drop_minutes.extend(start..=end);
+            }
+        }
+        for m in drop_minutes {
+            minutes.remove(&m);
+        }
+    }
+
     // 归因填充：判成「在用但没认出 App」（Other）的分钟，若前后 attr_window 分钟内
     // 只出现过一种类别，就归给它。挂机时游戏只剩心跳小包，爱快认不出包名，
     // 归因能让游戏分钟数贴近实际（2026-12-20 实测 26 分钟里 15 分钟是 Other）。
@@ -598,6 +634,17 @@ impl Database {
             .and_then(|v| v.parse::<i64>().ok())
             .unwrap_or(2)
             .clamp(0, 5);
+        // 噪音过滤：孤立 ≤N 分钟、且前后 M 分钟内无其他活跃段 → 视为后台心跳丢弃
+        let noise_max = self
+            .get_config("USAGE_NOISE_MAX_MIN")
+            .and_then(|v| v.parse::<i64>().ok())
+            .unwrap_or(3)
+            .clamp(0, 10);
+        let noise_gap = self
+            .get_config("USAGE_NOISE_GAP_MIN")
+            .and_then(|v| v.parse::<i64>().ok())
+            .unwrap_or(10)
+            .clamp(0, 60);
 
         if date == today {
             // 爱快 App 增量只覆盖 IPv4 且识别得到的流量，设备走 IPv6 的时段整段缺失；
@@ -642,7 +689,7 @@ impl Database {
                 warn_unparsed_ts(mac, unparsed);
             }
             if !minutes.is_empty() {
-                return summarize_minutes(minutes, bridge, attr_window);
+                return summarize_minutes(minutes, bridge, attr_window, noise_max, noise_gap);
             }
         }
 
@@ -675,7 +722,7 @@ impl Database {
                 })
                 .or_insert(kind);
         }
-        summarize_minutes(minutes, bridge, attr_window)
+        summarize_minutes(minutes, bridge, attr_window, noise_max, noise_gap)
     }
 
     /// 获取一周内每天每台设备的活跃分钟数
@@ -1447,16 +1494,16 @@ mod minute_index_tests {
         for x in [610_i64, 611, 614] {
             m.insert(x, Kind::Game);
         }
-        assert_eq!(summarize_minutes(m.clone(), 0, 0), (3, 0, 3), "不桥接时保留空洞");
-        assert_eq!(summarize_minutes(m.clone(), 1, 0), (3, 0, 3), "空洞 2 分钟 > 1，不补");
-        assert_eq!(summarize_minutes(m.clone(), 2, 0), (5, 0, 5), "空洞 2 分钟补齐");
+        assert_eq!(summarize_minutes(m.clone(), 0, 0, 0, 0), (3, 0, 3), "不桥接时保留空洞");
+        assert_eq!(summarize_minutes(m.clone(), 1, 0, 0, 0), (3, 0, 3), "空洞 2 分钟 > 1，不补");
+        assert_eq!(summarize_minutes(m.clone(), 2, 0, 0, 0), (5, 0, 5), "空洞 2 分钟补齐");
 
         // 再加一段 614 → 620 的空 5 分钟
         let mut m2 = m.clone();
         m2.insert(620, Kind::Video);
-        assert_eq!(summarize_minutes(m2, 3, 0), (6, 1, 5), "只补 ≤3 分钟的空洞");
+        assert_eq!(summarize_minutes(m2, 3, 0, 0, 0), (6, 1, 5), "只补 ≤3 分钟的空洞");
 
-        assert_eq!(summarize_minutes(std::collections::HashMap::new(), 3, 0), (0, 0, 0));
+        assert_eq!(summarize_minutes(std::collections::HashMap::new(), 3, 0, 0, 0), (0, 0, 0));
     }
 
     #[test]
@@ -1467,16 +1514,36 @@ mod minute_index_tests {
         m.insert(611, Kind::Other);
         m.insert(612, Kind::Game);
         // 前后只有游戏 → 中间那分钟归游戏
-        assert_eq!(summarize_minutes(m.clone(), 0, 2), (3, 0, 3));
+        assert_eq!(summarize_minutes(m.clone(), 0, 2, 0, 0), (3, 0, 3));
         // 关掉归因 → 只有 2 分钟算游戏
-        assert_eq!(summarize_minutes(m.clone(), 0, 0), (3, 0, 2));
+        assert_eq!(summarize_minutes(m.clone(), 0, 0, 0, 0), (3, 0, 2));
 
         // 前后同时有视频和游戏 → 不猜，保持「未识别」
         let mut m2 = std::collections::HashMap::new();
         m2.insert(700_i64, Kind::Game);
         m2.insert(701, Kind::Other);
         m2.insert(702, Kind::Video);
-        assert_eq!(summarize_minutes(m2, 0, 2), (3, 1, 1));
+        assert_eq!(summarize_minutes(m2, 0, 2, 0, 0), (3, 1, 1));
+    }
+
+    #[test]
+    fn noise_filter_drops_isolated_short_segment() {
+        use crate::detector::ikuai_usage::Kind;
+        // 454..=456 三分钟孤立（前后一小时都没有活跃）→ 视为后台心跳丢掉
+        let mut m = std::collections::HashMap::new();
+        for x in 454_i64..=456 {
+            m.insert(x, Kind::Game);
+        }
+        assert_eq!(summarize_minutes(m.clone(), 0, 0, 3, 10), (0, 0, 0));
+        // 关掉噪音过滤 → 照常计 3 分钟
+        assert_eq!(summarize_minutes(m.clone(), 0, 0, 0, 10), (3, 0, 3));
+
+        // 前面那个短段紧跟着一段长活跃（间隔 3 分钟 < 10）→ 短段保留
+        let mut m2 = m.clone();
+        for x in 460_i64..=470 {
+            m2.insert(x, Kind::Game);
+        }
+        assert_eq!(summarize_minutes(m2, 0, 0, 3, 10), (14, 0, 14));
     }
 
     #[test]

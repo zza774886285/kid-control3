@@ -362,7 +362,12 @@ mod tests {
         for suffix in ["", "-wal", "-shm"] {
             let _ = std::fs::remove_file(format!("{}{}", path.display(), suffix));
         }
-        Arc::new(Database::new(path.to_str().expect("tmp path")).expect("打开测试数据库"))
+        Arc::new({
+            let db = Database::new(path.to_str().expect("tmp path")).expect("打开测试数据库");
+            // 判定类用例只写 1~3 分钟，关掉噪音过滤免得被当后台心跳
+            db.set_config("USAGE_NOISE_MAX_MIN", "0").expect("关闭噪音过滤");
+            db
+        })
     }
 
     /// 不存在的路径 → 默认注册表，避免测试依赖磁盘文件

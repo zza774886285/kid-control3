@@ -110,6 +110,8 @@ mod tests {
         }
         let db = Arc::new(Database::new(path.to_str().expect("tmp path")).expect("打开测试数据库"));
         let config = ConfigManager::new(db.clone());
+        // 这些用例只验证暂停/扣减逻辑，测试数据只有 2~5 分钟，关掉噪音过滤免得被当后台心跳丢掉
+        config.set("USAGE_NOISE_MAX_MIN", "0").unwrap();
         (db, config)
     }
 
