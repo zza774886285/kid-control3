@@ -63,7 +63,7 @@ export default function Layout() {
               <Link
                 key={item.path}
                 to={item.path}
-                className="flex items-center gap-3 px-3 py-3 rounded-xl text-[15px] font-medium transition-all duration-200"
+                className="flex items-center gap-3 px-3 py-3 rounded-xl text-[15px] font-medium transition-all duration-200 hover:bg-white/5"
                 style={
                   active
                     ? {
@@ -71,7 +71,7 @@ export default function Layout() {
                         color: "var(--acc)",
                         boxShadow: "inset 3px 0 0 var(--acc)",
                       }
-                    : { color: "var(--t2)" }
+                    : { color: "var(--t1)", opacity: 0.72 }
                 }
               >
                 <span className="text-lg leading-none">{item.icon}</span>
