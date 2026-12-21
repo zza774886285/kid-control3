@@ -73,39 +73,40 @@
   --gradient-bg: linear-gradient(180deg, #f8fafc 0%, #eef2f7 100%);
 }
 
-/* ━━ Buzz 主题（巴斯光年：深空紫 + 荧光绿 + 紫色条纹） ━━ */
+/* ━━ Buzz 主题（巴斯光年：珠光白战衣 + 嫩绿 + 葡萄紫点缀，少量红黄细节） ━━ */
 [data-theme="buzz"] {
-  --bg: #120a2a;
-  --bg-card: #1e1240;
-  --bg-solid: #170e33;
-  --border: rgba(167, 139, 250, 0.18);
-  --glass: #1f1445;
-  --glass-b: rgba(167, 139, 250, 0.22);
-  --glow: rgba(163, 230, 53, 0.14);
+  --bg: #f2f4fa;
+  --bg-card: #ffffff;
+  --bg-solid: #ffffff;
+  --border: rgba(139, 92, 246, 0.16);
+  --glass: #ffffff;
+  --glass-b: rgba(139, 92, 246, 0.16);
+  --glow: rgba(163, 230, 53, 0.22);
 
-  --t1: #f5f3ff;
-  --t2: #c4b5fd;
-  --t3: #8b7fb8;
+  --t1: #1b1b2f;
+  --t2: #4b4b63;
+  --t3: #8a8aa3;
 
-  --acc: #a3e635;
-  --acc-g: rgba(163, 230, 53, 0.45);
-  --acc-g2: rgba(163, 230, 53, 0.16);
+  /* 嫩绿：文字用深一点的保证可读，填充/发光用亮绿 */
+  --acc: #65a30d;
+  --acc-g: rgba(120, 190, 45, 0.45);
+  --acc-g2: rgba(163, 230, 53, 0.22);
 
-  --ok: #4ade80;
-  --err: #fb7185;
-  --err-g: rgba(251, 113, 133, 0.32);
+  --ok: #16a34a;
+  --err: #e11d48;
+  --err-g: rgba(225, 29, 72, 0.16);
 
-  /* 设备色：巴斯橙 / 巴斯紫 */
-  --hw: #fb923c;
-  --hw-g: rgba(251, 146, 60, 0.4);
-  --hw-b: rgba(251, 146, 60, 0.24);
+  /* 设备色：巴斯黄橙 / 荧光葡萄紫 */
+  --hw: #f59e0b;
+  --hw-g: rgba(245, 158, 11, 0.3);
+  --hw-b: rgba(245, 158, 11, 0.22);
 
-  --ip: #a78bfa;
-  --ip-g: rgba(167, 139, 250, 0.4);
-  --ip-b: rgba(167, 139, 250, 0.24);
+  --ip: #a855f7;
+  --ip-g: rgba(168, 85, 247, 0.28);
+  --ip-b: rgba(168, 85, 247, 0.2);
 
-  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 12px 34px -20px rgba(0, 0, 0, 0.85);
-  --gradient-bg: linear-gradient(180deg, #120a2a 0%, #1b1145 55%, #120a2a 100%);
+  --shadow-card: 0 1px 2px rgba(27, 27, 47, 0.05), 0 12px 28px -20px rgba(27, 27, 47, 0.35);
+  --gradient-bg: linear-gradient(175deg, #ffffff 0%, #f2f4fa 45%, #eef1f8 100%);
 }
 
 /* ━━ 基础样式 ━━ */
@@ -141,9 +142,9 @@ body::before {
 }
 [data-theme="buzz"] body::before {
   background:
-    radial-gradient(900px 520px at 8% -8%, rgba(163, 230, 53, 0.14), transparent 60%),
-    radial-gradient(760px 460px at 96% 6%, rgba(139, 92, 246, 0.22), transparent 62%),
-    radial-gradient(860px 620px at 50% 112%, rgba(251, 146, 60, 0.10), transparent 60%);
+    radial-gradient(900px 520px at 8% -8%, rgba(163, 230, 53, 0.18), transparent 60%),
+    radial-gradient(760px 460px at 96% 6%, rgba(168, 85, 247, 0.16), transparent 62%),
+    radial-gradient(860px 620px at 50% 112%, rgba(245, 158, 11, 0.10), transparent 60%);
 }
 #root { position: relative; z-index: 1; }
 
@@ -164,8 +165,11 @@ body::before {
 }
 [data-theme="buzz"] .glass {
   background:
-    linear-gradient(165deg, rgba(167, 139, 250, 0.14) 0%, rgba(167, 139, 250, 0.03) 42%, transparent 72%),
-    #1f1445;
+    linear-gradient(170deg, #ffffff 0%, #ffffff 60%, #fbfaff 100%);
+  border-color: rgba(139, 92, 246, 0.14);
+}
+[data-theme="buzz"] .glass::before {
+  background: linear-gradient(90deg, transparent, rgba(168, 85, 247, 0.18), transparent);
 }
 
 /* 设备卡顶部一道光带，让卡片有"被点亮"的感觉 */
@@ -300,14 +304,14 @@ body::before {
   transition: box-shadow 0.2s, transform 0.2s, filter 0.2s;
 }
 .glass button:hover {
-  box-shadow: 0 0 16px rgba(6, 182, 212, 0.28);
+  box-shadow: 0 0 16px var(--acc-g2);
 }
 .glass button:active {
   transform: translateY(1px);
 }
 
-/* ━━ 卡片里的大数字加一点发光（设备卡剩余分钟） ━━ */
-.glass .font-mono {
+/* ━━ 卡片里的大数字加一点发光（仅深色主题，白底会显脏） ━━ */
+[data-theme="dark"] .glass .font-mono {
   text-shadow: 0 0 22px rgba(6, 182, 212, 0.22);
 }
 
