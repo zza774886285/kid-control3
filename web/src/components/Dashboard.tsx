@@ -258,28 +258,28 @@ export default function Dashboard() {
                     </div>
                   </div>
 
-                  {/* 使用时间环形 */}
-                  <div
-                    className="relative w-[68px] h-[68px] rounded-full grid place-items-center shrink-0"
-                    style={{
-                      background: `conic-gradient(${over ? "var(--err)" : dc.c} ${pctUsed}%, rgba(148,163,184,0.14) 0)`,
-                      boxShadow: over ? "0 0 18px rgba(239,68,68,0.35)" : `0 0 18px ${dc.g}`,
-                    }}
-                  >
+                  {/* 使用时间环形：环里只放数字，"剩余分钟"放环外 */}
+                  <div className="flex flex-col items-center gap-1 shrink-0">
                     <div
-                      className="absolute inset-[6px] rounded-full"
-                      style={{ background: "var(--bg-solid)" }}
-                    />
-                    <div className="relative text-center leading-none">
+                      className="relative w-[72px] h-[72px] rounded-full grid place-items-center"
+                      style={{
+                        background: `conic-gradient(${over ? "var(--err)" : dc.c} ${pctUsed}%, rgba(148,163,184,0.14) 0)`,
+                        boxShadow: over ? "0 0 18px rgba(239,68,68,0.35)" : `0 0 18px ${dc.g}`,
+                      }}
+                    >
                       <div
-                        className="text-lg font-bold font-mono"
+                        className="absolute inset-[6px] rounded-full"
+                        style={{ background: "var(--bg-solid)" }}
+                      />
+                      <div
+                        className="relative text-[26px] font-bold font-mono leading-none"
                         style={{ color: over ? "var(--err)" : "var(--t1)" }}
                       >
                         {remainMin ?? "--"}
                       </div>
-                      <div className="text-[9px] mt-1" style={{ color: "var(--t3)" }}>
-                        剩余分钟
-                      </div>
+                    </div>
+                    <div className="text-[10px] leading-none" style={{ color: "var(--t3)" }}>
+                      剩余分钟
                     </div>
                   </div>
                 </div>
