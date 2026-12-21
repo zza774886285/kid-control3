@@ -87,6 +87,25 @@ body {
 
 #root { min-height: 100vh; }
 
+/* ━━ 背景氛围光（深浅主题各一套，避免大面积死平） ━━ */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(900px 520px at 10% -8%, rgba(6, 182, 212, 0.12), transparent 62%),
+    radial-gradient(720px 440px at 94% 4%, rgba(245, 158, 11, 0.08), transparent 60%),
+    radial-gradient(860px 620px at 50% 112%, rgba(56, 189, 248, 0.07), transparent 62%);
+}
+[data-theme="light"] body::before {
+  background:
+    radial-gradient(900px 520px at 10% -8%, rgba(8, 145, 178, 0.10), transparent 62%),
+    radial-gradient(720px 440px at 94% 4%, rgba(217, 119, 6, 0.06), transparent 60%);
+}
+#root { position: relative; z-index: 1; }
+
 /* ━━ 面板：实色卡 + 内高光 + 柔和投影（替代原来的玻璃模糊） ━━ */
 .glass {
   background: var(--glass);
@@ -94,8 +113,37 @@ body {
   box-shadow: var(--shadow-card);
   position: relative;
 }
-[data-theme="dark"] .glass { background: rgba(27, 38, 55, 0.92); }
-[data-theme="light"] .glass { background: var(--glass); }
+[data-theme="dark"] .glass {
+  background:
+    linear-gradient(165deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.012) 40%, transparent 72%),
+    #1b2637;
+}
+[data-theme="light"] .glass {
+  background: linear-gradient(165deg, #ffffff 0%, #ffffff 55%, #fbfdff 100%);
+}
+
+/* 设备卡顶部一道光带，让卡片有"被点亮"的感觉 */
+.glass::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 14px; right: 14px;
+  height: 2px;
+  border-radius: 2px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+.glass.glow-border::after,
+.glass.glow-hw::after,
+.glass.glow-ip::after,
+.glass.glow-ok::after {
+  opacity: 0.85;
+  background: linear-gradient(90deg, transparent, rgba(6, 182, 212, 0.55), transparent);
+}
+.glass.glow-hw::after { background: linear-gradient(90deg, transparent, rgba(245, 158, 11, 0.6), transparent); }
+.glass.glow-ip::after { background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.6), transparent); }
+.glass.glow-danger::after { background: linear-gradient(90deg, transparent, rgba(239, 68, 68, 0.75), transparent); opacity: 1; }
+.glass.glow-blocked::after { background: linear-gradient(90deg, transparent, rgba(239, 68, 68, 0.8), transparent); opacity: 1; }
 
 .glass::before {
   content: '';
@@ -199,6 +247,22 @@ body {
   );
   background-size: 200% 100%;
   animation: shimmer 3s ease-in-out infinite;
+}
+
+/* ━━ 卡片内按钮悬停发光，增加"可点"的反馈 ━━ */
+.glass button {
+  transition: box-shadow 0.2s, transform 0.2s, filter 0.2s;
+}
+.glass button:hover {
+  box-shadow: 0 0 16px rgba(6, 182, 212, 0.28);
+}
+.glass button:active {
+  transform: translateY(1px);
+}
+
+/* ━━ 卡片里的大数字加一点发光（设备卡剩余分钟） ━━ */
+.glass .font-mono {
+  text-shadow: 0 0 22px rgba(6, 182, 212, 0.22);
 }
 
 /* ━━ Scrollbar ━━ */

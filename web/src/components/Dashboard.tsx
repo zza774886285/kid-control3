@@ -16,14 +16,15 @@ function MiniBar({
   const pct = max <= 0 ? 100 : Math.min((value / max) * 100, 100);
   return (
     <div
-      className="h-1.5 rounded-full overflow-hidden"
-      style={{ background: "rgba(255,255,255,0.05)" }}
+      className="h-2.5 rounded-full overflow-hidden"
+      style={{ background: "rgba(148,163,184,0.12)" }}
     >
       <div
         className="h-full rounded-full transition-all duration-700"
         style={{
           width: `${pct}%`,
-          background: `linear-gradient(90deg, ${color}88, ${color})`,
+          background: `linear-gradient(90deg, ${color}99, ${color})`,
+          boxShadow: `0 0 12px ${color}66`,
         }}
       />
     </div>
