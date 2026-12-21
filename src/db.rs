@@ -107,27 +107,12 @@ fn summarize_minutes(
     if minutes.is_empty() {
         return (0, 0, 0);
     }
-    if bridge > 0 {
-        let mut keys: Vec<i64> = minutes.keys().copied().collect();
-        keys.sort_unstable();
-        for pair in keys.windows(2) {
-            let (a, b) = (pair[0], pair[1]);
-            let gap = b - a - 1;
-            if gap > 0 && gap <= bridge {
-                let kind = minutes.get(&a).copied().unwrap_or(Kind::Other);
-                for m in (a + 1)..b {
-                    minutes.entry(m).or_insert(kind);
-                }
-            }
-        }
-    }
-    // 噪音过滤：按「10 分钟窗口」判定弱证据（2026-12-21 定案）
-    // 窗口内活跃 ≤ noise_max 分钟，且前后相邻窗口也 ≤ noise_max → 视为锁屏时的
-    // App 后台心跳/推送，整窗丢弃。noise_gap 现在表示窗口宽度（分钟），默认 10。
+    // ── 第一步：噪音过滤（必须基于原始证据，早于桥接）──
+    // 按「10 分钟窗口」判定弱证据：窗口内活跃 ≤ noise_max 分钟，且前后相邻窗口
+    // 也 ≤ noise_max → 视为锁屏时的 App 后台心跳/推送，整窗丢弃。noise_gap 表示窗口宽度。
     //
-    // 旧规则是「孤立短段」：要求前后 noise_gap 分钟内完全没有活跃。实测失效——
-    // 后台心跳每隔 5-9 分钟就冒一次，各段互相佐证，谁也丢不掉，账面因此虚高
-    // （2026-12-21 芓翕 34 分钟真实证据被记成 57 分钟）。
+    // 顺序很重要：如果先桥接，散点会被连成片、窗口活跃数抬高，弱证据就逃过判定
+    // （实测芓翕 34 分钟原始证据先桥接成 58 再过滤，只降到 47；先过滤则归零）。
     if noise_max > 0 {
         let win = if noise_gap > 0 { noise_gap } else { 10 };
         let mut buckets: std::collections::BTreeMap<i64, Vec<i64>> =
@@ -152,6 +137,22 @@ fn summarize_minutes(
         }
         for m in drop_minutes {
             minutes.remove(&m);
+        }
+    }
+
+    // ── 第二步：空档桥接（只补短于 bridge 分钟的空档）──
+    if bridge > 0 && !minutes.is_empty() {
+        let mut keys: Vec<i64> = minutes.keys().copied().collect();
+        keys.sort_unstable();
+        for pair in keys.windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            let gap = b - a - 1;
+            if gap > 0 && gap <= bridge {
+                let kind = minutes.get(&a).copied().unwrap_or(Kind::Other);
+                for m in (a + 1)..b {
+                    minutes.entry(m).or_insert(kind);
+                }
+            }
         }
     }
 
@@ -1551,7 +1552,13 @@ mod minute_index_tests {
         for x in [600_i64, 605, 610, 615, 620, 625] {
             m3.insert(x, Kind::Video);
         }
-        assert_eq!(summarize_minutes(m3, 0, 0, 3, 10), (0, 0, 0), "心跳链应整条丢弃");
+        assert_eq!(summarize_minutes(m3.clone(), 0, 0, 3, 10), (0, 0, 0), "心跳链应整条丢弃");
+        // 同一批散点，bridge=3 试图把空档连成片——必须仍然归零（过滤在桥接之前跑）
+        assert_eq!(
+            summarize_minutes(m3, 3, 0, 3, 10),
+            (0, 0, 0),
+            "桥接不能救活已被判定为噪音的散点"
+        );
 
         // 真玩 8 分钟 → 窗口内 8 > 3，强证据，全部保留
         let mut m4 = std::collections::HashMap::new();
