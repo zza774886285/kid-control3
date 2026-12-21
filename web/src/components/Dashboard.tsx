@@ -511,7 +511,7 @@ export default function Dashboard() {
                             border: isActive
                               ? `1px solid ${dc.slot}`
                               : "1px solid rgba(255,255,255,0.04)",
-                            boxShadow: isActive ? `0 0 8px ${dc.g}` : "none",
+                            boxShadow: isActive ? `0 0 10px ${dc.slot}` : "none",
                           }}
                           title={`${slot.time} — ${slot.status === "ACTIVE" ? slot.type : slot.status === "IDLE" ? "空闲" : slot.status === "BLOCKED" ? "已限制" : "无数据"}`}
                         />
