@@ -20,57 +20,105 @@ export default function Layout() {
       .catch(() => setBackend(""));
   }, []);
 
-  return (
-    <div className="min-h-screen flex flex-col">
-      <header
-        className="sticky top-0 z-50 glass transition-colors duration-300"
-        style={{ borderBottom: "1px solid var(--glass-b)" }}
-      >
-        <div className="max-w-5xl mx-auto px-4 flex items-center justify-between h-14">
-          <div className="flex items-center gap-2">
-            <span className="text-lg">📱</span>
-            <span className="font-semibold" style={{ color: "var(--t1)" }}>
-              平板管控
-            </span>
-            {backend && (
-              <span
-                className="text-[11px] px-1.5 py-0.5 rounded-md font-medium"
-                style={{
-                  background: "var(--glass)",
-                  border: "1px solid var(--glass-b)",
-                  color: "var(--t3)",
-                }}
-                title="当前路由后端（ROUTER_BACKEND）"
-              >
-                {backend === "ikuai" ? "爱快" : "ROS"}
-              </span>
-            )}
-          </div>
+  const isActive = (path: string) =>
+    path === "/" ? location.pathname === "/" : location.pathname.startsWith(path);
 
-          <nav
-            className="flex items-center gap-1 rounded-full p-1"
-            style={{
-              background: "var(--glass)",
-              border: "1px solid var(--glass-b)",
-            }}
-          >
+  const backendBadge = backend ? (
+    <span
+      className="text-[11px] px-1.5 py-0.5 rounded-md font-medium"
+      style={{
+        background: "var(--acc-g2)",
+        border: "1px solid var(--acc-g)",
+        color: "var(--acc)",
+      }}
+      title="当前路由后端"
+    >
+      {backend === "ikuai" ? "爱快" : "ROS"}
+    </span>
+  ) : null;
+
+  return (
+    <div className="min-h-screen md:flex">
+      {/* ━━ 桌面左侧竖导航 ━━ */}
+      <aside
+        className="hidden md:flex md:flex-col w-[208px] shrink-0 sticky top-0 h-screen glass"
+        style={{ borderRight: "1px solid var(--glass-b)", borderRadius: 0 }}
+      >
+        <div className="px-5 h-16 flex items-center gap-2 shrink-0">
+          <span className="text-lg">📱</span>
+          <span className="font-semibold" style={{ color: "var(--t1)" }}>
+            平板管控
+          </span>
+          {backendBadge}
+        </div>
+
+        <nav className="flex-1 px-3 py-2 space-y-1 overflow-y-auto">
+          {NAV.map((item) => {
+            const active = isActive(item.path);
+            return (
+              <Link
+                key={item.path}
+                to={item.path}
+                className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200"
+                style={
+                  active
+                    ? {
+                        background: "var(--acc-g2)",
+                        color: "var(--acc)",
+                        boxShadow: "inset 3px 0 0 var(--acc)",
+                      }
+                    : { color: "var(--t3)" }
+                }
+              >
+                <span className="text-base leading-none">{item.icon}</span>
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div
+          className="px-4 py-4 shrink-0 flex items-center justify-between"
+          style={{ borderTop: "1px solid var(--glass-b)" }}
+        >
+          <div className="flex items-center gap-1.5 text-[11px]" style={{ color: "var(--t3)" }}>
+            <span
+              className="w-1.5 h-1.5 rounded-full"
+              style={{ background: "var(--ok)", animation: "pulse-glow 2s ease-in-out infinite" }}
+            />
+            运行中
+          </div>
+          <ThemeToggle />
+        </div>
+      </aside>
+
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* ━━ 手机顶部导航 ━━ */}
+        <header
+          className="md:hidden sticky top-0 z-50 glass"
+          style={{ borderBottom: "1px solid var(--glass-b)", borderRadius: 0 }}
+        >
+          <div className="px-4 flex items-center justify-between h-14">
+            <div className="flex items-center gap-2">
+              <span className="text-lg">📱</span>
+              <span className="font-semibold" style={{ color: "var(--t1)" }}>
+                平板管控
+              </span>
+              {backendBadge}
+            </div>
+            <ThemeToggle />
+          </div>
+          <nav className="flex items-center gap-1 px-3 pb-2 overflow-x-auto">
             {NAV.map((item) => {
-              const active =
-                item.path === "/"
-                  ? location.pathname === "/"
-                  : location.pathname.startsWith(item.path);
+              const active = isActive(item.path);
               return (
                 <Link
                   key={item.path}
                   to={item.path}
-                  className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-medium transition-all duration-200"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all duration-200 shrink-0"
                   style={
                     active
-                      ? {
-                          background: "var(--acc-g2)",
-                          color: "var(--acc)",
-                          boxShadow: "0 0 10px var(--acc-g)",
-                        }
+                      ? { background: "var(--acc-g2)", color: "var(--acc)" }
                       : { color: "var(--t3)" }
                   }
                 >
@@ -80,14 +128,12 @@ export default function Layout() {
               );
             })}
           </nav>
+        </header>
 
-          <ThemeToggle />
-        </div>
-      </header>
-
-      <main className="flex-1 max-w-5xl mx-auto w-full px-4 py-6">
-        <Outlet />
-      </main>
+        <main className="flex-1 w-full max-w-5xl mx-auto px-4 py-6 md:px-8">
+          <Outlet />
+        </main>
+      </div>
     </div>
   );
 }
