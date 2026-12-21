@@ -125,10 +125,10 @@
   /* 巴斯主题：环形与时间轴用白色系唱主角，设备色退到描边 */
   --ring-hw: #ffffff;
   --ring-ip: #ede9fe;
-  /* 时间轴：楷依（iPad→ip）= 巴斯紫，芓翕（华为→hw）= 巴斯绿 */
+  /* 时间轴：楷依（iPad→ip）= 巴斯紫（荧光葡萄紫），芓翕（华为→hw）= 巴斯绿 */
   --slot-hw: #a3e635;
-  --slot-ip: #a78bfa;
-  --slot-idle: rgba(255, 255, 255, 0.13);
+  --slot-ip: #a855f7;
+  --slot-idle: rgba(196, 181, 253, 0.18);
 
   --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 12px 34px -20px rgba(0, 0, 0, 0.85);
   --gradient-bg: linear-gradient(165deg, #0b0618 0%, #1a0f35 45%, #0d0a1e 100%);

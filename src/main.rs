@@ -5,6 +5,10 @@ use std::sync::Arc;
 static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 
 use axum::{routing::{get, post}, Router};
+use axum::http::{header::CACHE_CONTROL, HeaderValue};
+use axum::extract::Request;
+use axum::middleware::Next;
+use axum::response::Response;
 use tower_http::cors::{CorsLayer, Any};
 use tower_http::services::ServeDir;
 use tracing::info;
@@ -41,6 +45,16 @@ pub struct AppState {
 pub struct KidAppState {
     pub db: Arc<Database>,
     pub config: ConfigManager,
+}
+
+/// 给静态资源加 no-cache，避免改版后手机浏览器继续渲染旧页面
+async fn add_no_cache(req: Request, next: Next) -> Response {
+    let mut res = next.run(req).await;
+    res.headers_mut().insert(
+        CACHE_CONTROL,
+        HeaderValue::from_static("no-cache, must-revalidate"),
+    );
+    res
 }
 
 #[tokio::main]
@@ -158,6 +172,7 @@ async fn main() {
         .with_state(kid_state.clone());
 
     // Admin 静态文件（web/dist/，fallback 到 index.html）
+    // 加 no-cache 响应头：改版后手机浏览器不会继续吃旧页面
     let admin_static_service = ServeDir::new("web/dist")
         .fallback(tower_http::services::ServeFile::new("web/dist/index.html"));
 
@@ -165,6 +180,7 @@ async fn main() {
         .merge(admin_api_routes)
         .merge(admin_points_routes)
         .fallback_service(admin_static_service)
+        .layer(axum::middleware::from_fn(add_no_cache))
         .layer(CorsLayer::new().allow_origin(Any).allow_methods(Any).allow_headers(Any));
 
     // Kid API 路由（仅积分相关）
