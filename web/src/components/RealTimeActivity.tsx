@@ -1,4 +1,5 @@
 import type { VideoWindow } from "../types";
+import { isHuawei } from "../utils/device";
 
 interface Props {
   windows: VideoWindow[];
@@ -99,7 +100,7 @@ export default function RealTimeActivity({ windows, devices }: Props) {
 
       <div className="space-y-3">
         {deviceActivities.map((dev) => {
-          const isHw = dev.name.includes("华为");
+          const isHw = isHuawei(dev.mac, dev.name);
           const devColor = isHw ? "var(--hw)" : "var(--ip)";
 
           return (

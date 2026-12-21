@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import type { UserData, RecentDeviceActivity } from "../types";
 import { fetchData, fetchRecentActivity, kidAdjust, kidSetRemaining, pauseDevice, switchDevice } from "../api";
 import RealTimeActivity from "./RealTimeActivity";
+import { isHuawei } from "../utils/device";
 
 function MiniBar({
   value,
@@ -31,9 +32,9 @@ function MiniBar({
   );
 }
 
-/** 华为橙色系 or iPad 青色系 */
-function deviceColor(name: string) {
-  if (name.includes("华为")) {
+/** 华为绿色系 or iPad 紫色系（按 MAC 判定，见 utils/device.ts） */
+function deviceColor(mac: string, name: string) {
+  if (isHuawei(mac, name)) {
     return {
       c: "var(--hw)",
       g: "var(--hw-g)",
@@ -189,7 +190,7 @@ export default function Dashboard() {
           if (ai !== -1 && bi !== -1) return ai - bi;
           return a.name.localeCompare(b.name, "zh");
         }).map((dev) => {
-          const dc = deviceColor(dev.name);
+          const dc = deviceColor(dev.mac, dev.name);
           // limit_sec 为 0 是有效值（今天额度已用完），不能用 falsy 判断；
           // 只有接口真没返回数字时才显示 "--"，不用假额度掩盖后端问题
           const limitMin = Number.isFinite(dev.limit_sec)
@@ -462,7 +463,7 @@ export default function Dashboard() {
         </h3>
         <div className="space-y-4">
           {sortedDevices.map((dev) => {
-            const dc = deviceColor(dev.name);
+            const dc = deviceColor(dev.mac, dev.name);
             const devActivity = recentActivity.find((r) => r.mac === dev.mac);
             const minutes = devActivity?.minutes || [];
 
