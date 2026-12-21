@@ -536,7 +536,7 @@ function AdminView({ balances, pendingRequests, balancesMap, onApprove, onSwitch
     <div className="space-y-6">
       {/* ─── 所有孩子积分卡片 ─── */}
       <div className="rounded-2xl glass p-5">
-        <h3 className="font-semibold mb-4" style={{ color: "var(--t1)" }}>👧 孩子积分</h3>
+        <h3 className="text-[15px] font-semibold mb-4" style={{ color: "var(--t1)" }}>👧 孩子积分</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {balances.filter((b) => b.username !== "admin").map((b) => {
             const accent = getUserColor(b.username);
@@ -560,8 +560,8 @@ function AdminView({ balances, pendingRequests, balancesMap, onApprove, onSwitch
                       {b.display_name[0]}
                     </div>
                     <div>
-                      <div className="font-semibold" style={{ color: "var(--t1)" }}>{b.display_name}</div>
-                      <div className="text-[10px]" style={{ color: "var(--t3)" }}>点击查看 →</div>
+                      <div className="text-base font-semibold" style={{ color: "var(--t1)" }}>{b.display_name}</div>
+                      <div className="text-[11px]" style={{ color: "var(--t3)" }}>点击查看 →</div>
                     </div>
                   </div>
                   <div className="text-2xl font-mono font-bold" style={{ color: accent }}>{b.balance}</div>
@@ -580,7 +580,7 @@ function AdminView({ balances, pendingRequests, balancesMap, onApprove, onSwitch
 
       {/* ─── 待审批列表 ─── */}
       <div className="rounded-2xl glass p-5">
-        <h3 className="font-semibold mb-4" style={{ color: "var(--t1)" }}>
+        <h3 className="text-[15px] font-semibold mb-4" style={{ color: "var(--t1)" }}>
           ⏳ 待审批
           {pendingRequests.length > 0 && (
             <span
@@ -694,7 +694,7 @@ function AdminPointsConfigEditor({ balances }: { balances: PointsBalance[] }) {
 
   return (
     <div className="rounded-2xl glass p-5">
-      <h3 className="font-semibold mb-4" style={{ color: "var(--t1)" }}>⚙️ 积分配置（按孩子）</h3>
+      <h3 className="text-[15px] font-semibold mb-4" style={{ color: "var(--t1)" }}>⚙️ 积分配置（按孩子）</h3>
       <div className="flex gap-2 mb-4">
         {kids.map((k) => (
           <button
@@ -773,7 +773,7 @@ function AdminRecentTransactions({ balancesMap }: { balancesMap: Record<number, 
 
   return (
     <div className="rounded-2xl glass p-5">
-      <h3 className="font-semibold mb-4" style={{ color: "var(--t1)" }}>📊 最近交易</h3>
+      <h3 className="text-[15px] font-semibold mb-4" style={{ color: "var(--t1)" }}>📊 最近交易</h3>
       {!loaded ? (
         <div className="flex items-center justify-center py-4">
           <div
@@ -857,7 +857,7 @@ function AdminAdjustPanel({ balances }: { balances: PointsBalance[] }) {
 
   return (
     <div className="rounded-2xl glass p-5">
-      <h3 className="font-semibold mb-4" style={{ color: "var(--t1)" }}>✏️ 直接调整积分</h3>
+      <h3 className="text-[15px] font-semibold mb-4" style={{ color: "var(--t1)" }}>✏️ 直接调整积分</h3>
       <div className="flex flex-wrap gap-3 items-end">
         <div className="flex flex-col gap-1">
           <label className="text-xs" style={{ color: "var(--t3)" }}>用户</label>

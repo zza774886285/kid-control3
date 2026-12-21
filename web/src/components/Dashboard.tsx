@@ -456,7 +456,7 @@ export default function Dashboard() {
       {/* 最近20分钟活动 */}
       <div className="rounded-2xl p-5 glass">
         <h3
-          className="text-sm font-semibold mb-3 tracking-wide uppercase"
+          className="text-[15px] font-semibold mb-3 tracking-wide uppercase"
           style={{ color: "var(--t1)" }}
         >
           最近20分钟活动

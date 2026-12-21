@@ -101,7 +101,7 @@ export default function MonitorApps() {
   return (
     <div className="rounded-2xl glass p-5">
       <div className="flex items-center justify-between mb-1">
-        <h3 className="font-semibold" style={{ color: "var(--t1)" }}>🎬 监控内容</h3>
+        <h3 className="text-[15px] font-semibold" style={{ color: "var(--t1)" }}>🎬 监控内容</h3>
         <span className="text-xs" style={{ color: "var(--ok)" }}>
           {loading ? "加载中" : "爱快应用统计已连接"}
         </span>

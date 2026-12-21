@@ -262,7 +262,7 @@ export default function LogsPage() {
       {/* 全天时间条 */}
       <div className="rounded-2xl glass p-5">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-semibold" style={{ color: "var(--t1)" }}>全天分布（00:00 – 24:00）</h3>
+          <h3 className="text-[15px] font-semibold" style={{ color: "var(--t1)" }}>全天分布（00:00 – 24:00）</h3>
           <div className="flex items-center gap-3 text-[11px]" style={{ color: "var(--t3)" }}>
             <span><span style={{ color: CATEGORY_COLOR.video }}>■</span> 视频</span>
             <span><span style={{ color: CATEGORY_COLOR.game }}>■</span> 游戏</span>
@@ -305,7 +305,7 @@ export default function LogsPage() {
       {/* 逐段明细 */}
       <div className="rounded-2xl glass p-5">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-semibold" style={{ color: "var(--t1)" }}>
+          <h3 className="text-[15px] font-semibold" style={{ color: "var(--t1)" }}>
             分段明细{activeBuckets.length > 0 ? `（${activeBuckets.length} 段有流量）` : ""}
             {!usingDpi && activeBuckets.length > 0 && (
               <span className="ml-2 text-[11px] font-normal" style={{ color: "var(--t3)" }}>来自 kc3 分钟判定</span>
@@ -363,7 +363,7 @@ export default function LogsPage() {
 
       {/* 事件 */}
       <div className="rounded-2xl glass p-5">
-        <h3 className="text-sm font-semibold mb-3" style={{ color: "var(--t1)" }}>
+        <h3 className="text-[15px] font-semibold mb-3" style={{ color: "var(--t1)" }}>
           管控事件{events.length > 0 ? `（${events.length} 条）` : ""}
         </h3>
         {events.length === 0 ? (

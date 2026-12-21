@@ -81,7 +81,7 @@ function GameIpManager() {
   return (
     <div className="rounded-2xl glass p-5">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="font-semibold" style={{ color: "var(--t1)" }}>🎮 游戏识别</h3>
+        <h3 className="text-[15px] font-semibold" style={{ color: "var(--t1)" }}>🎮 游戏识别</h3>
         {msg && <span className="text-xs" style={{ color: "var(--t2)" }}>{msg}</span>}
       </div>
 
@@ -324,7 +324,7 @@ export default function SettingsPage() {
       {/* 设备管理 */}
       <div className="rounded-2xl glass p-5">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="font-semibold" style={{ color: "var(--t1)" }}>📱 设备管理</h3>
+          <h3 className="text-[15px] font-semibold" style={{ color: "var(--t1)" }}>📱 设备管理</h3>
           <button
             onClick={addTablet}
             className="text-xs px-3 py-1 rounded-full cursor-pointer transition-all duration-200"
@@ -412,7 +412,7 @@ export default function SettingsPage() {
 
       {/* 假期模式 */}
       <div className="rounded-2xl glass p-5">
-        <h3 className="font-semibold mb-3" style={{ color: "var(--t1)" }}>🏖️ 假期模式</h3>
+        <h3 className="text-[15px] font-semibold mb-3" style={{ color: "var(--t1)" }}>🏖️ 假期模式</h3>
         <div className="flex gap-2">
           <button
             onClick={() => handleVacation(false)}
@@ -441,7 +441,7 @@ export default function SettingsPage() {
 
       {/* 时间规则 */}
       <div className="rounded-2xl glass p-5">
-        <h3 className="font-semibold mb-3" style={{ color: "var(--t1)" }}>⏰ 时间规则</h3>
+        <h3 className="text-[15px] font-semibold mb-3" style={{ color: "var(--t1)" }}>⏰ 时间规则</h3>
         <div className="space-y-3">
           <div className="grid grid-cols-3 gap-3 items-center">
             <label className="text-sm" style={{ color: "var(--t2)" }}>每日额度（分钟）</label>
@@ -458,7 +458,7 @@ export default function SettingsPage() {
 
       {/* DNS 采集间隔 */}
       <div className="rounded-2xl glass p-5">
-        <h3 className="font-semibold mb-3" style={{ color: "var(--t1)" }}>📡 采集设置</h3>
+        <h3 className="text-[15px] font-semibold mb-3" style={{ color: "var(--t1)" }}>📡 采集设置</h3>
         <div className="space-y-3">
           <div className="grid grid-cols-3 gap-3 items-center">
             <label className="text-sm" style={{ color: "var(--t2)" }}>DNS 采集间隔（秒）</label>
