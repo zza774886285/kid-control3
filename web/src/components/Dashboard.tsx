@@ -144,6 +144,38 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {/* 顶部概览条：一眼看到今天整体状况 */}
+      {data.devices.length > 0 && (() => {
+        const totalUsage = data.devices.reduce((s, d) => s + Math.round((d.usage_sec || 0) / 60), 0);
+        const onlineCount = data.devices.filter((d) => d.online).length;
+        const blockedCount = data.devices.filter(
+          (d) => data?.config?.[`SWITCH_${d.mac.toUpperCase()}`] === "false",
+        ).length;
+        const kpis = [
+          { label: "今日总用时", value: `${totalUsage}`, unit: "分钟", color: "var(--acc)" },
+          { label: "在线设备", value: `${onlineCount}/${data.devices.length}`, unit: "", color: "var(--ok)" },
+          {
+            label: blockedCount > 0 ? "已断网" : "管控正常",
+            value: blockedCount > 0 ? `${blockedCount}` : "—",
+            unit: blockedCount > 0 ? "台" : "",
+            color: blockedCount > 0 ? "var(--err)" : "var(--t2)",
+          },
+        ];
+        return (
+          <div className="grid grid-cols-3 gap-3">
+            {kpis.map((k) => (
+              <div key={k.label} className="glass rounded-2xl px-4 py-3">
+                <div className="text-[11px]" style={{ color: "var(--t3)" }}>{k.label}</div>
+                <div className="flex items-baseline gap-1 mt-1">
+                  <span className="text-2xl font-bold font-mono" style={{ color: k.color }}>{k.value}</span>
+                  {k.unit && <span className="text-xs" style={{ color: "var(--t3)" }}>{k.unit}</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+        );
+      })()}
+
       {/* 设备卡片网格 */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {[...data.devices].sort((a, b) => {
@@ -163,6 +195,8 @@ export default function Dashboard() {
           const remainMin =
             limitMin === null ? null : Math.max(limitMin - usageMin, 0);
           const over = limitMin !== null && usageMin >= limitMin;
+          const pctUsed =
+            limitMin && limitMin > 0 ? Math.min((usageMin / limitMin) * 100, 100) : over ? 100 : 0;
           const isPaused = data?.config?.[`PAUSE_${dev.mac.toUpperCase()}`] === "true";
           const isBlocked = data?.config?.[`SWITCH_${dev.mac.toUpperCase()}`] === "false";
 
@@ -224,18 +258,28 @@ export default function Dashboard() {
                     </div>
                   </div>
 
-                  {/* 使用时间大数字 */}
-                  <div className="text-right">
+                  {/* 使用时间环形 */}
+                  <div
+                    className="relative w-[68px] h-[68px] rounded-full grid place-items-center shrink-0"
+                    style={{
+                      background: `conic-gradient(${over ? "var(--err)" : dc.c} ${pctUsed}%, rgba(148,163,184,0.14) 0)`,
+                      boxShadow: over ? "0 0 18px rgba(239,68,68,0.35)" : `0 0 18px ${dc.g}`,
+                    }}
+                  >
                     <div
-                      className="text-3xl font-bold font-mono tracking-tighter"
-                      style={{
-                        color: over ? "var(--err)" : "var(--t1)",
-                      }}
-                    >
-                      {remainMin ?? "--"}
-                    </div>
-                    <div className="text-xs" style={{ color: "var(--t3)" }}>
-                      剩余分钟
+                      className="absolute inset-[6px] rounded-full"
+                      style={{ background: "var(--bg-solid)" }}
+                    />
+                    <div className="relative text-center leading-none">
+                      <div
+                        className="text-lg font-bold font-mono"
+                        style={{ color: over ? "var(--err)" : "var(--t1)" }}
+                      >
+                        {remainMin ?? "--"}
+                      </div>
+                      <div className="text-[9px] mt-1" style={{ color: "var(--t3)" }}>
+                        剩余分钟
+                      </div>
                     </div>
                   </div>
                 </div>
