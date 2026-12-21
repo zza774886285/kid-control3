@@ -49,8 +49,8 @@ export default function Layout() {
         }}
       >
         <div className="px-5 h-16 flex items-center gap-2 shrink-0">
-          <span className="text-lg">📱</span>
-          <span className="font-semibold" style={{ color: "var(--t1)" }}>
+          <span className="text-xl">📱</span>
+          <span className="font-semibold text-[17px]" style={{ color: "var(--t1)" }}>
             平板管控
           </span>
           {backendBadge}
@@ -63,7 +63,7 @@ export default function Layout() {
               <Link
                 key={item.path}
                 to={item.path}
-                className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200"
+                className="flex items-center gap-3 px-3 py-3 rounded-xl text-[15px] font-medium transition-all duration-200"
                 style={
                   active
                     ? {
@@ -71,10 +71,10 @@ export default function Layout() {
                         color: "var(--acc)",
                         boxShadow: "inset 3px 0 0 var(--acc)",
                       }
-                    : { color: "var(--t3)" }
+                    : { color: "var(--t2)" }
                 }
               >
-                <span className="text-base leading-none">{item.icon}</span>
+                <span className="text-lg leading-none">{item.icon}</span>
                 <span>{item.label}</span>
               </Link>
             );
@@ -85,7 +85,7 @@ export default function Layout() {
           className="px-4 py-4 shrink-0 flex items-center justify-between"
           style={{ borderTop: "1px solid var(--glass-b)" }}
         >
-          <div className="flex items-center gap-1.5 text-[11px]" style={{ color: "var(--t3)" }}>
+          <div className="flex items-center gap-1.5 text-xs" style={{ color: "var(--t3)" }}>
             <span
               className="w-1.5 h-1.5 rounded-full"
               style={{ background: "var(--ok)", animation: "pulse-glow 2s ease-in-out infinite" }}
