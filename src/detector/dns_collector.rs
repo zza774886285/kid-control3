@@ -1,7 +1,8 @@
 use serde_json::Value;
+use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tracing::warn;
+use tracing::{debug, info, warn};
 
 /// 同一次采集周期里多台设备复用同一份 DNS 快照的时间
 const SNAPSHOT_TTL: Duration = Duration::from_secs(15);
@@ -11,18 +12,25 @@ const SNAPSHOT_TTL: Duration = Duration::from_secs(15);
 const FETCH_LIMIT: usize = 500;
 
 pub struct DnsCollector {
-    pub mosdns_url: String,
+    /// 多个 DNS 采集源（atom/mosdns 的 API 地址）。设备一次查询只发往其中一台，
+    /// 所以各源的审计日志互不重叠，合并后按记录去重即可。
+    pub mosdns_urls: Vec<String>,
     last_answers: Mutex<Vec<String>>,
-    /// 共用快照：采集循环每轮会给每台设备各调一次，复用同一份响应避免重复拉取
+    /// 共用快照（各源合并去重后的结果）：采集循环每轮会给每台设备各调一次，
+    /// 复用同一份响应避免重复拉取
     snapshot: Mutex<Option<(Instant, Arc<Vec<Value>>)>>,
+    /// 各源上一轮是否拉取失败。只在状态翻转时打 warn/info，避免一台离线后每分钟刷屏
+    source_down: Mutex<Vec<bool>>,
 }
 
 impl DnsCollector {
-    pub fn new(mosdns_url: &str) -> Self {
+    pub fn new(mosdns_urls: Vec<String>) -> Self {
+        let n = mosdns_urls.len();
         Self {
-            mosdns_url: mosdns_url.to_string(),
+            mosdns_urls,
             last_answers: Mutex::new(Vec::new()),
             snapshot: Mutex::new(None),
+            source_down: Mutex::new(vec![false; n]),
         }
     }
 
@@ -92,11 +100,11 @@ impl DnsCollector {
         if let Some(logs) = self.cached_snapshot() {
             return logs;
         }
-        let Some(logs) = self.query_logs(client, mac).await else {
-            return Arc::new(Vec::new());
-        };
-        let logs = Arc::new(logs);
-        *self.snapshot.lock().unwrap() = Some((Instant::now(), Arc::clone(&logs)));
+        let logs = Arc::new(self.fetch_all(client, mac).await);
+        // 一个源都没拿到数据时不写快照，让下一台设备立刻重试
+        if !logs.is_empty() {
+            *self.snapshot.lock().unwrap() = Some((Instant::now(), Arc::clone(&logs)));
+        }
         logs
     }
 
@@ -108,33 +116,130 @@ impl DnsCollector {
         }
     }
 
-    /// 拉一次审计日志。失败只 warn，返回 None 让调用方按「无数据」处理。
-    async fn query_logs(&self, client: &reqwest::Client, mac: &str) -> Option<Vec<Value>> {
-        let url = format!("{}/api/v2/audit/logs?limit={}", self.mosdns_url, FETCH_LIMIT);
-        let resp = match client.get(&url).timeout(Duration::from_secs(10)).send().await {
-            Ok(r) => r,
-            Err(e) => {
-                warn!("DNS 采集失败 ({}): {}", mac, e);
-                return None;
-            }
-        };
-        let data: Value = match resp.json().await {
-            Ok(v) => v,
-            Err(e) => {
-                warn!("DNS JSON 解析失败 ({}): {}", mac, e);
-                return None;
-            }
-        };
-        // atomdns 返回 {"pagination":…,"logs":[…]}；旧版 Go mosdns 返回裸数组，两种都认
-        if let Some(arr) = data.as_array() {
-            return Some(arr.clone());
+    /// 并发拉取所有源的审计日志，合并后按记录去重。
+    /// 一台离线只影响它自己那份数据，另一台照常返回。
+    async fn fetch_all(&self, client: &reqwest::Client, mac: &str) -> Vec<Value> {
+        let mut set = tokio::task::JoinSet::new();
+        for (i, base) in self.mosdns_urls.iter().enumerate() {
+            let client = client.clone();
+            let base = base.clone();
+            let mac = mac.to_string();
+            set.spawn(async move { (i, query_logs(&client, &base, &mac).await) });
         }
-        match data.get("logs").and_then(|v| v.as_array()) {
-            Some(arr) => Some(arr.clone()),
-            None => {
-                warn!("DNS 响应里没有 logs 数组 ({})", mac);
-                None
+
+        let mut results: Vec<(usize, Option<Vec<Value>>)> = Vec::new();
+        while let Some(res) = set.join_next().await {
+            match res {
+                Ok(r) => results.push(r),
+                Err(e) => warn!("DNS 采集任务异常: {}", e),
             }
         }
+        results.sort_by_key(|(i, _)| *i);
+
+        let mut merged: Vec<Value> = Vec::new();
+        let mut down = vec![false; self.mosdns_urls.len()];
+        for (i, opt) in results {
+            if i >= down.len() { continue; }
+            match opt {
+                Some(logs) => merged.extend(logs),
+                None => down[i] = true,
+            }
+        }
+
+        // 只在「正常→失败」「失败→正常」时出声
+        {
+            let mut prev = self.source_down.lock().unwrap();
+            if prev.len() != down.len() {
+                prev.resize(down.len(), false);
+            }
+            for (i, &is_down) in down.iter().enumerate() {
+                if is_down != prev[i] {
+                    if is_down {
+                        warn!("DNS 采集源不可用: {}", self.mosdns_urls[i]);
+                    } else {
+                        info!("DNS 采集源已恢复: {}", self.mosdns_urls[i]);
+                    }
+                }
+                prev[i] = is_down;
+            }
+        }
+
+        dedupe_logs(merged)
+    }
+}
+
+/// 拉取单个源的审计日志。失败只 debug，状态告警由 `fetch_all` 统一做。
+async fn query_logs(client: &reqwest::Client, base: &str, mac: &str) -> Option<Vec<Value>> {
+    let url = format!("{}/api/v2/audit/logs?limit={}", base.trim_end_matches('/'), FETCH_LIMIT);
+    let resp = match client.get(&url).timeout(Duration::from_secs(10)).send().await {
+        Ok(r) => r,
+        Err(e) => {
+            debug!("DNS 采集失败 ({}): {}", mac, e);
+            return None;
+        }
+    };
+    let data: Value = match resp.json().await {
+        Ok(v) => v,
+        Err(e) => {
+            debug!("DNS JSON 解析失败 ({}): {}", mac, e);
+            return None;
+        }
+    };
+    // atomdns 返回 {"pagination":…,"logs":[…]}；旧版 Go mosdns 返回裸数组，两种都认
+    if let Some(arr) = data.as_array() {
+        return Some(arr.clone());
+    }
+    match data.get("logs").and_then(|v| v.as_array()) {
+        Some(arr) => Some(arr.clone()),
+        None => {
+            debug!("DNS 响应里没有 logs 数组 ({})", mac);
+            None
+        }
+    }
+}
+
+/// 多源合并去重：同一台设备的同一条查询不会出现在两个源里，重复只会来自
+/// 设备重试或并发查询，按 (时间, 客户端, 域名, 类型) 判重。
+fn dedupe_logs(logs: Vec<Value>) -> Vec<Value> {
+    let key_of = |v: &Value| -> (String, String, String, String) {
+        let get = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
+        (get("query_time"), get("client_ip"), get("query_name"), get("query_type"))
+    };
+    let mut seen: HashSet<(String, String, String, String)> = HashSet::with_capacity(logs.len());
+    let mut out = Vec::with_capacity(logs.len());
+    for v in logs {
+        let k = key_of(&v);
+        if seen.insert(k) {
+            out.push(v);
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn entry(ts: &str, ip: &str, name: &str) -> Value {
+        json!({"query_time": ts, "client_ip": ip, "query_name": name, "query_type": "A"})
+    }
+
+    #[test]
+    fn dedupe_keeps_union_of_sources() {
+        let a = entry("2026-12-22T13:00:00Z", "10.1.1.97", "a.com");
+        let b = entry("2026-12-22T13:00:01Z", "10.1.1.97", "b.com");
+        let b_dup = entry("2026-12-22T13:00:01Z", "10.1.1.97", "b.com");
+        let out = dedupe_logs(vec![a.clone(), b.clone(), b_dup]);
+        assert_eq!(out.len(), 2);
+        assert_eq!(out[0], a);
+        assert_eq!(out[1], b);
+    }
+
+    #[test]
+    fn collector_accepts_multiple_sources() {
+        let c = DnsCollector::new(vec!["http://127.0.0.1:9099".into(), "http://10.1.1.149:80".into()]);
+        assert_eq!(c.mosdns_urls.len(), 2);
+        assert!(c.get_last_answers().is_empty());
     }
 }

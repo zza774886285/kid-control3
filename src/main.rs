@@ -74,13 +74,18 @@ async fn main() {
     dotenvy::dotenv().ok();
 
     let db_path = std::env::var("DB_PATH").unwrap_or_else(|_| "/data/kid-control.db".to_string());
-    let mosdns_url = {
+    // DNS 采集源支持逗号分隔多个（Atom 主备节点各写一个）；单个地址写法不变
+    let mosdns_urls: Vec<String> = {
         let raw = std::env::var("MOSDNS_URL").unwrap_or_else(|_| {
             let host = std::env::var("MOSDNS_HOST").unwrap_or_else(|_| "127.0.0.1".to_string());
             let port = std::env::var("MOSDNS_PORT").unwrap_or_else(|_| "9099".to_string());
             format!("http://{}:{}", host, port)
         });
-        if raw.starts_with("http") { raw } else { format!("http://{}", raw) }
+        raw.split(',')
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+            .map(|s| if s.starts_with("http") { s.to_string() } else { format!("http://{}", s) })
+            .collect()
     };
     let listen_addr = std::env::var("LISTEN_ADDR").unwrap_or_else(|_| "0.0.0.0:18089".to_string());
     let kid_listen_addr = std::env::var("KID_LISTEN_ADDR").unwrap_or_else(|_| "0.0.0.0:18090".to_string());
@@ -90,7 +95,8 @@ async fn main() {
     scheduler::collect::load_block_states(&config).await;
     let router = Arc::new(RouterClient::from_env().expect("路由后端初始化失败"));
     let detector = ActivityDetector::new();
-    let dns_collector = DnsCollector::new(&mosdns_url);
+    let dns_collector = DnsCollector::new(mosdns_urls);
+    info!("DNS 采集源: {:?}", dns_collector.mosdns_urls);
 
     // 游戏 IP 注册表
     let registry_path = std::path::PathBuf::from(

@@ -105,7 +105,7 @@ docker run -d \
 | `TELEGRAM_BOT_TOKEN` | ✅ | Telegram Bot Token |
 | `TELEGRAM_CHAT_ID` | ✅ | 审批通知群组/私聊 ID |
 | `HTTP_PROXY` | | Telegram API 代理 |
-| `MOSDNS_URL` | | MOSDNS API 地址（IP:端口） |
+| `MOSDNS_URL` | | DNS 采集源地址（IP:端口），多个用逗号分隔，如 `192.168.254.1:80,10.1.1.149:80`；各源日志合并去重 |
 | `DB_PATH` | | 数据库路径，默认 `/data/kid-control.db` |
 | `LISTEN_ADDR` | | 管理端监听地址，默认 `0.0.0.0:18089` |
 | `KID_LISTEN_ADDR` | | 孩子端监听地址，默认 `0.0.0.0:18090` |
