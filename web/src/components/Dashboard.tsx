@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import type { UserData, RecentDeviceActivity } from "../types";
 import { fetchData, fetchRecentActivity, kidAdjust, kidSetRemaining, pauseDevice, switchDevice } from "../api";
 import RealTimeActivity from "./RealTimeActivity";
+import SlideConfirm from "./SlideConfirm";
 import { isHuawei } from "../utils/device";
 
 
@@ -441,24 +442,30 @@ export default function Dashboard() {
                   >
                     {data?.config?.[`PAUSE_${dev.mac.toUpperCase()}`] === "true" ? "恢复管控" : "大人模式"}
                   </button>
-                  <button
-                    onClick={async () => {
-                      const enabled = data?.config?.[`SWITCH_${dev.mac.toUpperCase()}`] !== "false";
-                      try { await switchDevice(dev.mac, !enabled); } catch (e) { console.error(e); }
-                      setTimeout(load, 500);
-                    }}
-                    className="px-3 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer"
-                    style={{
-                      background: data?.config?.[`SWITCH_${dev.mac.toUpperCase()}`] !== "false"
-                        ? "rgba(239,68,68,0.12)" : "rgba(34,197,94,0.12)",
-                      border: `1px solid ${data?.config?.[`SWITCH_${dev.mac.toUpperCase()}`] !== "false"
-                        ? "rgba(239,68,68,0.3)" : "rgba(34,197,94,0.3)"}`,
-                      color: data?.config?.[`SWITCH_${dev.mac.toUpperCase()}`] !== "false"
-                        ? "var(--err)" : "var(--ok)",
-                    }}
-                  >
-                    {data?.config?.[`SWITCH_${dev.mac.toUpperCase()}`] !== "false" ? "禁止上网" : "恢复上网"}
-                  </button>
+                  {data?.config?.[`SWITCH_${dev.mac.toUpperCase()}`] !== "false" ? (
+                    <SlideConfirm
+                      label="滑动禁止上网"
+                      onConfirm={async () => {
+                        try { await switchDevice(dev.mac, false); } catch (e) { console.error(e); }
+                        setTimeout(load, 500);
+                      }}
+                    />
+                  ) : (
+                    <button
+                      onClick={async () => {
+                        try { await switchDevice(dev.mac, true); } catch (e) { console.error(e); }
+                        setTimeout(load, 500);
+                      }}
+                      className="px-3 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer"
+                      style={{
+                        background: "rgba(34,197,94,0.12)",
+                        border: "1px solid rgba(34,197,94,0.3)",
+                        color: "var(--ok)",
+                      }}
+                    >
+                      恢复上网
+                    </button>
+                  )}
                 </div>
               </div>
             </div>

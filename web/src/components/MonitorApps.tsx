@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { MonitorApp } from "../types";
 import { fetchMonitorApps, toggleMonitorApp } from "../api";
+import SquashSwitch from "./SquashSwitch";
 
 const GROUPS: { key: string; title: string; hint: string }[] = [
   { key: "video", title: "视频 / 短剧", hint: "计入视频分钟，也计入总时长" },
@@ -33,18 +34,12 @@ function AppRow({
           今日 {app.minutes} 分钟 · {app.mb} MB
         </div>
       </div>
-      <button
-        onClick={() => onToggle(app)}
+      <SquashSwitch
+        checked={app.enabled}
+        onChange={() => onToggle(app)}
         disabled={busy}
-        className="shrink-0 px-3 py-1 rounded-full text-xs font-medium cursor-pointer transition-all disabled:opacity-40"
-        style={
-          app.enabled
-            ? { background: "rgba(34,197,94,0.15)", border: "1px solid rgba(34,197,94,0.35)", color: "var(--ok)" }
-            : { background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)", color: "var(--t3)" }
-        }
-      >
-        {app.enabled ? "监控中" : "已关闭"}
-      </button>
+        label={`${app.label} 监控开关`}
+      />
     </div>
   );
 }
