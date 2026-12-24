@@ -287,7 +287,7 @@ export default function Dashboard() {
                         {remainMin ?? "--"}
                       </div>
                     </div>
-                    <div className="text-[10px] leading-none" style={{ color: "var(--t3)" }}>
+                    <div className="text-[11px] leading-none" style={{ color: "var(--t3)" }}>
                       剩余分钟
                     </div>
                   </div>
@@ -491,7 +491,7 @@ export default function Dashboard() {
                 </div>
                 {/* 时间轴 */}
                 <div className="flex items-center gap-1">
-                  <span className="text-[9px] w-8 text-right" style={{ color: "var(--t3)" }}>
+                  <span className="text-[11px] w-8 text-right" style={{ color: "var(--t3)" }}>
                     -20m
                   </span>
                   <div className="flex gap-0.5 flex-1">
@@ -519,7 +519,7 @@ export default function Dashboard() {
                       );
                     })}
                   </div>
-                  <span className="text-[9px] w-8" style={{ color: "var(--t3)" }}>
+                  <span className="text-[11px] w-8" style={{ color: "var(--t3)" }}>
                     now
                   </span>
                 </div>

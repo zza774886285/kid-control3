@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+
+/* 字号：xs 由 12px 提到 13px（HIG：12px 中文层级糊） */
+@theme {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.25rem;
+}
+
+
 /* ━━ 字体：文泉驿微米黑（用户指定，全站统一） ━━ */
 @font-face {
   font-family: 'WenQuanYi Micro Hei';
@@ -421,5 +429,26 @@ body .font-mono {
   a[href] {
     display: inline-flex;
     align-items: center;
+  }
+}
+
+
+/* ━━ 键盘焦点：全部可交互元素可见（原只有 SettingsPage 一处） ━━ */
+:where(a, button, select, input, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+:where(a, button, select, input, textarea):focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* ━━ 减少动态效果：系统开了 Reduce Motion 就停掉全部动画/过渡 ━━ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
   }
 }

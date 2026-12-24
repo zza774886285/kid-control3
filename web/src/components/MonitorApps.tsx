@@ -26,7 +26,7 @@ function AppRow({
         <div className="flex items-center gap-2">
           <span className="text-sm" style={{ color: "var(--t1)" }}>{app.label}</span>
           {app.label !== app.id && (
-            <span className="text-[10px] font-mono" style={{ color: "var(--t3)" }}>{app.id}</span>
+            <span className="text-[11px] font-mono" style={{ color: "var(--t3)" }}>{app.id}</span>
           )}
         </div>
         <div className="text-[11px] mt-0.5" style={{ color: "var(--t3)" }}>
@@ -126,7 +126,7 @@ export default function MonitorApps() {
               <div key={g.key}>
                 <div className="flex items-baseline gap-2 mb-1.5">
                   <span className="text-xs font-medium" style={{ color: "var(--t2)" }}>{g.title}</span>
-                  <span className="text-[10px]" style={{ color: "var(--t3)" }}>{g.hint}</span>
+                  <span className="text-[11px]" style={{ color: "var(--t3)" }}>{g.hint}</span>
                 </div>
                 <div className="space-y-1.5">
                   {list.map((a) => (

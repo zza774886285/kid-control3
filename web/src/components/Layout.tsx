@@ -72,7 +72,7 @@ export default function Layout() {
                         color: "var(--acc)",
                         boxShadow: "inset 3px 0 0 var(--acc)",
                       }
-                    : { color: "var(--t1)", opacity: 0.72 }
+                    : { color: "var(--t3)" }
                 }
               >
                 <span className="text-lg leading-none" aria-hidden="true">{item.icon}</span>

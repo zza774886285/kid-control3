@@ -17,20 +17,20 @@ import type {
 
 // ── 常量 ──────────────────────────────────────────────────────
 const REQUEST_TYPES: { key: string; label: string; icon: string; color: string }[] = [
-  { key: "tutoring", label: "补课", icon: "📚", color: "#22c55e" },
-  { key: "homework", label: "作业", icon: "📝", color: "#3b82f6" },
-  { key: "other", label: "其他", icon: "🎯", color: "#f59e0b" },
+  { key: "tutoring", label: "补课", icon: "📚", color: "#15803d" },
+  { key: "homework", label: "作业", icon: "📝", color: "#1d4ed8" },
+  { key: "other", label: "其他", icon: "🎯", color: "#92400e" },
 ];
 
 const EXCHANGE_OPTIONS: { points: number; label: string; icon: string; color: string }[] = [
-  { points: 30, label: "兑换 30min", icon: "🎁", color: "#f59e0b" },
-  { points: 60, label: "兑换 60min", icon: "🏆", color: "#f97316" },
+  { points: 30, label: "兑换 30min", icon: "🎁", color: "#92400e" },
+  { points: 60, label: "兑换 60min", icon: "🏆", color: "#9a3412" },
 ];
 
 const STATUS_MAP: Record<string, { label: string; color: string }> = {
-  pending:  { label: "待审批", color: "#eab308" },
-  approved: { label: "已通过", color: "#22c55e" },
-  rejected: { label: "已拒绝", color: "#ef4444" },
+  pending:  { label: "待审批", color: "#854d0e" },
+  approved: { label: "已通过", color: "#15803d" },
+  rejected: { label: "已拒绝", color: "#b91c1c" },
 };
 
 const REQUEST_TYPE_LABELS: Record<string, string> = { tutoring: "补课", homework: "作业", other: "其他" };
@@ -297,9 +297,9 @@ function ChildView({ balance, config, history, pendingRequests, appliedType, app
 
   // 儿童风申请按钮颜色
   const kidBtnColors: Record<string, { bg: string; border: string; text: string }> = {
-    tutoring: { bg: "linear-gradient(135deg, #86efac, #22c55e)", border: "#16a34a", text: "#fff" },
-    homework: { bg: "linear-gradient(135deg, #93c5fd, #3b82f6)", border: "#2563eb", text: "#fff" },
-    other:    { bg: "linear-gradient(135deg, #fcd34d, #f59e0b)", border: "#d97706", text: "#fff" },
+    tutoring: { bg: "linear-gradient(135deg, #15803d, #166534)", border: "#15803d", text: "#fff" },
+    homework: { bg: "linear-gradient(135deg, #1d4ed8, #1e40af)", border: "#1d4ed8", text: "#fff" },
+    other:    { bg: "linear-gradient(135deg, #fcd34d, #f59e0b)", border: "#92400e", text: "#3b1d05" },
   };
 
   return (
@@ -335,7 +335,7 @@ function ChildView({ balance, config, history, pendingRequests, appliedType, app
           >
             {balance.balance}
           </div>
-          <div className="text-xs mt-2" style={{ color: "#a16207" }}>
+          <div className="text-xs mt-2" style={{ color: "#854d0e" }}>
             ⭐ 1分 = 1分钟屏幕时间
           </div>
         </div>
@@ -385,7 +385,7 @@ function ChildView({ balance, config, history, pendingRequests, appliedType, app
           })}
         </div>
         {applyError && (
-          <div className="mt-3 text-sm text-center font-medium" style={{ color: "#ef4444" }}>
+          <div className="mt-3 text-sm text-center font-medium" style={{ color: "#b91c1c" }}>
             ❌ {applyError}
           </div>
         )}
@@ -415,10 +415,10 @@ function ChildView({ balance, config, history, pendingRequests, appliedType, app
                 }}
               >
                 <span className="text-3xl">{ex.icon}</span>
-                <span className="text-base font-bold" style={{ color: canAfford ? "#92400e" : "#9ca3af" }}>
+                <span className="text-base font-bold" style={{ color: canAfford ? "#92400e" : "#6b7280" }}>
                   {ex.label}
                 </span>
-                <span className="text-sm font-medium" style={{ color: canAfford ? "#b45309" : "#d1d5db" }}>
+                <span className="text-sm font-medium" style={{ color: canAfford ? "#b45309" : "#9ca3af" }}>
                   -{ex.points}分
                 </span>
               </button>
@@ -451,17 +451,17 @@ function ChildView({ balance, config, history, pendingRequests, appliedType, app
                       <span className="text-sm font-medium" style={{ color: "#1e293b" }}>
                         {REQUEST_TYPE_LABELS[r.request_type] || r.request_type}
                       </span>
-                      <span className="text-sm font-bold ml-2" style={{ color: "#8b5cf6" }}>+{r.points}分</span>
+                      <span className="text-sm font-bold ml-2" style={{ color: "#6d28d9" }}>+{r.points}分</span>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs" style={{ color: "#9ca3af" }}>{formatTimeAgo(r.created_at)}</span>
+                    <span className="text-xs" style={{ color: "#6b7280" }}>{formatTimeAgo(r.created_at)}</span>
                     {r.status === "pending" ? (
                       <span
                         className="text-xs px-2 py-1 rounded-full font-medium"
                         style={{
                           background: "#fef3c7",
-                          color: "#d97706",
+                          color: "#92400e",
                           animation: "pulse-glow 2s ease-in-out infinite",
                         }}
                       >
@@ -471,7 +471,7 @@ function ChildView({ balance, config, history, pendingRequests, appliedType, app
                       <span
                         className="text-xs px-2 py-1 rounded-full font-medium"
                         style={{
-                          background: st.color === "#22c55e" ? "#dcfce7" : "#fee2e2",
+                          background: st.color === "#15803d" ? "#dcfce7" : "#fee2e2",
                           color: st.color,
                         }}
                       >
@@ -493,7 +493,7 @@ function ChildView({ balance, config, history, pendingRequests, appliedType, app
       >
         <h3 className="font-bold text-lg mb-4 text-center" style={{ color: "#1e293b" }}>📋 积分记录</h3>
         {history.length === 0 ? (
-          <div className="text-sm py-4 text-center" style={{ color: "#9ca3af" }}>暂无记录</div>
+          <div className="text-sm py-4 text-center" style={{ color: "#6b7280" }}>暂无记录</div>
         ) : (
           <div className="space-y-2">
             {history.map((h) => (
@@ -503,12 +503,12 @@ function ChildView({ balance, config, history, pendingRequests, appliedType, app
                 style={{ borderBottom: "1px solid #f3f4f6" }}
               >
                 <div className="flex items-center gap-2">
-                  <span style={{ color: h.tx_type === "earn" ? "#16a34a" : "#ef4444" }}>
+                  <span style={{ color: h.tx_type === "earn" ? "#15803d" : "#b91c1c" }}>
                     {h.tx_type === "earn" ? "+" : "-"}{h.points}
                   </span>
                   <span style={{ color: "#4b5563" }}>{h.description}</span>
                 </div>
-                <div className="text-xs" style={{ color: "#9ca3af" }}>
+                <div className="text-xs" style={{ color: "#6b7280" }}>
                   余额 {h.balance_after} · {formatTimeAgo(h.created_at)}
                 </div>
               </div>
