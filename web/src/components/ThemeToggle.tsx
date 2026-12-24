@@ -19,6 +19,8 @@ export default function ThemeToggle() {
               key={t}
               onClick={() => setTheme(t)}
               title={THEME_META[t].label}
+              aria-label={`切换到${THEME_META[t].label}主题`}
+              aria-pressed={active}
               className="w-8 h-8 rounded-lg flex items-center justify-center text-base transition-all cursor-pointer"
               style={{
                 background: active ? "var(--acc-g2)" : "transparent",
@@ -37,6 +39,7 @@ export default function ThemeToggle() {
       <button
         onClick={cycle}
         title={`当前：${THEME_META[theme].label}（点击切换）`}
+        aria-label={`切换主题，当前${THEME_META[theme].label}`}
         className="sm:hidden w-9 h-9 rounded-xl flex items-center justify-center text-base cursor-pointer"
         style={{ background: "var(--bg-card)", border: "1px solid var(--border)" }}
       >

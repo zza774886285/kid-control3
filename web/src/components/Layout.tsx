@@ -49,7 +49,7 @@ export default function Layout() {
         }}
       >
         <div className="px-5 h-16 flex items-center gap-2 shrink-0">
-          <span className="text-xl">📱</span>
+          <span className="text-xl" aria-hidden="true">📱</span>
           <span className="font-semibold text-[17px]" style={{ color: "var(--t1)" }}>
             平板管控
           </span>
@@ -63,6 +63,7 @@ export default function Layout() {
               <Link
                 key={item.path}
                 to={item.path}
+                aria-current={active ? "page" : undefined}
                 className="flex items-center gap-3 px-3 py-3 rounded-xl text-[15px] font-medium transition-all duration-200 hover:bg-white/5"
                 style={
                   active
@@ -74,7 +75,7 @@ export default function Layout() {
                     : { color: "var(--t1)", opacity: 0.72 }
                 }
               >
-                <span className="text-lg leading-none">{item.icon}</span>
+                <span className="text-lg leading-none" aria-hidden="true">{item.icon}</span>
                 <span>{item.label}</span>
               </Link>
             );
@@ -108,7 +109,7 @@ export default function Layout() {
         >
           <div className="px-4 flex items-center justify-between h-14">
             <div className="flex items-center gap-2">
-              <span className="text-lg">📱</span>
+              <span className="text-lg" aria-hidden="true">📱</span>
               <span className="font-semibold" style={{ color: "var(--t1)" }}>
                 平板管控
               </span>
@@ -123,6 +124,7 @@ export default function Layout() {
                 <Link
                   key={item.path}
                   to={item.path}
+                  aria-current={active ? "page" : undefined}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all duration-200 shrink-0"
                   style={
                     active
@@ -130,7 +132,7 @@ export default function Layout() {
                       : { color: "var(--t3)" }
                   }
                 >
-                  <span className="text-base">{item.icon}</span>
+                  <span className="text-base" aria-hidden="true">{item.icon}</span>
                   <span>{item.label}</span>
                 </Link>
               );

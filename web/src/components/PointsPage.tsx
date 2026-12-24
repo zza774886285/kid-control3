@@ -585,7 +585,7 @@ function AdminView({ balances, pendingRequests, balancesMap, onApprove, onSwitch
           {pendingRequests.length > 0 && (
             <span
               className="ml-2 text-xs px-2 py-0.5 rounded-full"
-              style={{ background: "rgba(234,179,8,0.2)", color: "#eab308" }}
+              style={{ background: "rgba(234,179,8,0.2)", color: "var(--hw)" }}
             >
               {pendingRequests.length}
             </span>
@@ -598,7 +598,7 @@ function AdminView({ balances, pendingRequests, balancesMap, onApprove, onSwitch
             {pendingRequests.map((r) => {
               const user = balancesMap[r.user_id];
               const typeName = REQUEST_TYPE_LABELS[r.request_type] || r.request_type;
-              const typeColor = REQUEST_TYPE_COLORS[r.request_type] || "#8b5cf6";
+              const typeColor = ({ tutoring: "var(--purple)", homework: "var(--ip)", other: "var(--acc)" } as Record<string, string>)[r.request_type] || "var(--purple)";
               return (
                 <div
                   key={r.id}
@@ -608,7 +608,7 @@ function AdminView({ balances, pendingRequests, balancesMap, onApprove, onSwitch
                   <div className="flex items-center gap-3">
                     <div
                       className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold"
-                      style={{ background: `${typeColor}20`, color: typeColor }}
+                      style={{ background: `${REQUEST_TYPE_COLORS[r.request_type] || "#8b5cf6"}20`, color: typeColor }}
                     >
                       {typeName[0]}
                     </div>
@@ -625,14 +625,14 @@ function AdminView({ balances, pendingRequests, balancesMap, onApprove, onSwitch
                     <button
                       onClick={() => onApprove(r.id, "approve")}
                       className="px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-all duration-200"
-                      style={{ background: "rgba(16,185,129,0.2)", border: "1px solid rgba(16,185,129,0.3)", color: "#34d399" }}
+                      style={{ background: "rgba(16,185,129,0.2)", border: "1px solid rgba(16,185,129,0.3)", color: "var(--ok)" }}
                     >
                       ✅ 同意
                     </button>
                     <button
                       onClick={() => onApprove(r.id, "reject")}
                       className="px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-all duration-200"
-                      style={{ background: "rgba(239,68,68,0.2)", border: "1px solid rgba(239,68,68,0.3)", color: "#f87171" }}
+                      style={{ background: "rgba(239,68,68,0.2)", border: "1px solid rgba(239,68,68,0.3)", color: "var(--err)" }}
                     >
                       ❌ 拒绝
                     </button>
@@ -704,7 +704,7 @@ function AdminPointsConfigEditor({ balances }: { balances: PointsBalance[] }) {
             style={{
               background: selected === k.user_id ? "rgba(99,102,241,0.2)" : "rgba(255,255,255,0.03)",
               border: `1px solid ${selected === k.user_id ? "rgba(99,102,241,0.4)" : "rgba(255,255,255,0.06)"}`,
-              color: selected === k.user_id ? "#818cf8" : "var(--t2)",
+              color: selected === k.user_id ? "var(--purple)" : "var(--t2)",
             }}
           >
             {k.display_name}
@@ -733,11 +733,11 @@ function AdminPointsConfigEditor({ balances }: { balances: PointsBalance[] }) {
               onClick={save}
               disabled={saving}
               className="px-4 py-1.5 rounded-full text-sm font-medium cursor-pointer transition-all"
-              style={{ background: "rgba(99,102,241,0.2)", border: "1px solid rgba(99,102,241,0.4)", color: "#818cf8" }}
+              style={{ background: "rgba(99,102,241,0.2)", border: "1px solid rgba(99,102,241,0.4)", color: "var(--purple)" }}
             >
               {saving ? "保存中..." : "保存配置"}
             </button>
-            {msg && <span className="text-sm" style={{ color: msg.startsWith("✅") ? "#16a34a" : "#ef4444" }}>{msg}</span>}
+            {msg && <span className="text-sm" style={{ color: msg.startsWith("✅") ? "var(--ok)" : "var(--err)" }}>{msg}</span>}
           </div>
         </div>
       )}
@@ -794,7 +794,7 @@ function AdminRecentTransactions({ balancesMap }: { balancesMap: Record<number, 
                 style={{ borderBottom: "1px solid rgba(255,255,255,0.04)" }}
               >
                 <div className="flex items-center gap-2">
-                  <span style={{ color: t.tx_type === "earn" ? "#34d399" : "#f87171" }}>
+                  <span style={{ color: t.tx_type === "earn" ? "var(--ok)" : "var(--err)" }}>
                     {t.tx_type === "earn" ? "+" : "-"}{t.points}
                   </span>
                   <span style={{ color: "var(--t2)" }}>{t.description}</span>

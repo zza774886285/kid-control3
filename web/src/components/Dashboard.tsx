@@ -221,9 +221,9 @@ export default function Dashboard() {
 
           // 状态徽标
           const statusBadge = isBlocked
-            ? { text: "🚫 已禁止上网", color: "#ef4444", bg: "rgba(239,68,68,0.12)" }
+            ? { text: "🚫 已禁止上网", color: "var(--err)", bg: "rgba(239,68,68,0.12)" }
             : isPaused
-              ? { text: "👤 大人模式", color: "#f59e0b", bg: "rgba(245,158,11,0.12)" }
+              ? { text: "👤 大人模式", color: "var(--hw)", bg: "rgba(245,158,11,0.12)" }
               : null;
 
           return (
@@ -350,7 +350,7 @@ export default function Dashboard() {
                     style={{
                       background: "rgba(34,197,94,0.12)",
                       border: "1px solid rgba(34,197,94,0.3)",
-                      color: "#22c55e",
+                      color: "var(--ok)",
                     }}
                   >
                     +30min
@@ -364,7 +364,7 @@ export default function Dashboard() {
                     style={{
                       background: "rgba(239,68,68,0.12)",
                       border: "1px solid rgba(239,68,68,0.3)",
-                      color: "#ef4444",
+                      color: "var(--err)",
                     }}
                   >
                     -30min
@@ -413,7 +413,7 @@ export default function Dashboard() {
                     style={{
                       background: "rgba(245,158,11,0.12)",
                       border: "1px solid rgba(245,158,11,0.3)",
-                      color: "#f59e0b",
+                      color: "var(--hw)",
                     }}
                   >
                     {data?.config?.[`PAUSE_${dev.mac.toUpperCase()}`] === "true" ? "恢复管控" : "大人模式"}
@@ -431,7 +431,7 @@ export default function Dashboard() {
                       border: `1px solid ${data?.config?.[`SWITCH_${dev.mac.toUpperCase()}`] !== "false"
                         ? "rgba(239,68,68,0.3)" : "rgba(34,197,94,0.3)"}`,
                       color: data?.config?.[`SWITCH_${dev.mac.toUpperCase()}`] !== "false"
-                        ? "#ef4444" : "#22c55e",
+                        ? "var(--err)" : "var(--ok)",
                     }}
                   >
                     {data?.config?.[`SWITCH_${dev.mac.toUpperCase()}`] !== "false" ? "禁止上网" : "恢复上网"}

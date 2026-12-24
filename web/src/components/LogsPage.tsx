@@ -3,19 +3,19 @@ import type { ActivityLog, Device } from "../types";
 import { fetchActivityLog, fetchData } from "../api";
 
 const CATEGORY_COLOR: Record<string, string> = {
-  video: "#f59e0b",
-  game: "#a855f7",
+  video: "var(--hw)",
+  game: "var(--purple)",
   other: "rgba(148,163,184,0.55)",
 };
 
 const EVENT_META: Record<string, { icon: string; text: string; color: string }> = {
-  block: { icon: "🚫", text: "断网", color: "#ef4444" },
-  release: { icon: "✅", text: "恢复上网", color: "#22c55e" },
-  switch_off: { icon: "⛔", text: "手动断网", color: "#ef4444" },
-  switch_on: { icon: "🔓", text: "手动恢复", color: "#22c55e" },
-  pause: { icon: "👤", text: "大人模式", color: "#f59e0b" },
-  unpause: { icon: "👤", text: "关闭大人模式", color: "#94a3b8" },
-  adjust: { icon: "⏱️", text: "调整时间", color: "#60a5fa" },
+  block: { icon: "🚫", text: "断网", color: "var(--err)" },
+  release: { icon: "✅", text: "恢复上网", color: "var(--ok)" },
+  switch_off: { icon: "⛔", text: "手动断网", color: "var(--err)" },
+  switch_on: { icon: "🔓", text: "手动恢复", color: "var(--ok)" },
+  pause: { icon: "👤", text: "大人模式", color: "var(--hw)" },
+  unpause: { icon: "👤", text: "关闭大人模式", color: "var(--t3)" },
+  adjust: { icon: "⏱️", text: "调整时间", color: "var(--ip)" },
 };
 
 /** 小流量按 KB 显示，避免一片 0 MB */
@@ -237,7 +237,7 @@ export default function LogsPage() {
       </div>
 
       {error && (
-        <div className="rounded-xl px-4 py-3 text-sm" style={{ background: "rgba(239,68,68,0.1)", color: "#fca5a5" }}>
+        <div className="rounded-xl px-4 py-3 text-sm" style={{ background: "rgba(239,68,68,0.1)", color: "var(--err)" }}>
           {error}
         </div>
       )}

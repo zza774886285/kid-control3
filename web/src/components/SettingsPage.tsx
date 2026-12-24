@@ -107,9 +107,9 @@ function GameIpManager() {
         <div className="flex flex-wrap gap-2 mb-2">
           {domains.map(d => (
             <span key={d} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full"
-              style={{ background: "rgba(139,92,246,0.15)", border: "1px solid rgba(139,92,246,0.3)", color: "#a78bfa" }}>
+              style={{ background: "rgba(139,92,246,0.15)", border: "1px solid rgba(139,92,246,0.3)", color: "var(--purple)" }}>
               {d}
-              <button onClick={() => handleRemoveDomain(d)} className="ml-1 cursor-pointer hover:opacity-70">×</button>
+              <button onClick={() => handleRemoveDomain(d)} aria-label={`删除域名 ${d}`} className="ml-1 cursor-pointer hover:opacity-70 px-1.5 py-0.5 rounded">×</button>
             </span>
           ))}
         </div>
@@ -175,7 +175,7 @@ function GameIpManager() {
             <button
               onClick={() => setAutoExpanded(v => !v)}
               className="text-xs px-2.5 py-1 rounded-full cursor-pointer"
-              style={{ background: "rgba(16,185,129,0.12)", border: "1px solid rgba(16,185,129,0.25)", color: "#10b981" }}
+              style={{ background: "rgba(16,185,129,0.12)", border: "1px solid rgba(16,185,129,0.25)", color: "var(--ok)" }}
             >
               {autoExpanded ? "收起" : `展开全部 ${autoIps.length} 条`}
             </button>
@@ -441,7 +441,7 @@ export default function SettingsPage() {
             className="flex-1 px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 border cursor-pointer"
             style={
               settings.VACATION_MODE !== "true"
-                ? { background: "rgba(59,130,246,0.2)", borderColor: "rgba(59,130,246,0.3)", color: "#60a5fa" }
+                ? { background: "rgba(59,130,246,0.2)", borderColor: "rgba(59,130,246,0.3)", color: "var(--ip)" }
                 : { background: "rgba(255,255,255,0.03)", borderColor: "rgba(255,255,255,0.06)", color: "var(--t3)" }
             }
           >
@@ -452,7 +452,7 @@ export default function SettingsPage() {
             className="flex-1 px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 border cursor-pointer"
             style={
               settings.VACATION_MODE === "true"
-                ? { background: "rgba(16,185,129,0.2)", borderColor: "rgba(16,185,129,0.3)", color: "#34d399" }
+                ? { background: "rgba(16,185,129,0.2)", borderColor: "rgba(16,185,129,0.3)", color: "var(--ok)" }
                 : { background: "rgba(255,255,255,0.03)", borderColor: "rgba(255,255,255,0.06)", color: "var(--t3)" }
             }
           >

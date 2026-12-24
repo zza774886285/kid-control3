@@ -31,8 +31,13 @@
   --acc-g2: rgba(6, 182, 212, 0.15);
 
   --ok: #10b981;
-  --err: #ef4444;
-  --err-g: rgba(239, 68, 68, 0.3);
+  --err: #f87171;           /* 5.29:1 on 卡片（原 #ef4444 只有 3.89） */
+  --err-g: rgba(248, 113, 113, 0.3);
+
+  /* 紫色强调（域名 chip / 请求类型） */
+  --purple: #a78bfa;
+  --purple-g: rgba(167, 139, 250, 0.32);
+  --purple-b: rgba(167, 139, 250, 0.14);
 
   /* 设备色 */
   --hw: #f59e0b;
@@ -66,24 +71,29 @@
 
   --t1: #0f172a;
   --t2: #475569;
-  --t3: #94a3b8;
+  --t3: #556070;            /* 4.5:1 达标（原 #94a3b8 只有 2.39:1） */
 
-  --acc: #0891b2;
-  --acc-g: rgba(8, 145, 178, 0.18);
-  --acc-g2: rgba(8, 145, 178, 0.08);
+  --acc: #0e7490;
+  --acc-g: rgba(14, 116, 144, 0.22);
+  --acc-g2: rgba(14, 116, 144, 0.10);
 
-  --ok: #059669;
-  --err: #dc2626;
-  --err-g: rgba(220, 38, 38, 0.1);
+  --ok: #047857;            /* 5.11:1 */
+  --err: #b91c1c;           /* 6.03:1 */
+  --err-g: rgba(185, 28, 28, 0.14);
 
-  /* 设备色 - 浅色主题稍微压暗 */
-  --hw: #d97706;
-  --hw-g: rgba(217, 119, 6, 0.16);
-  --hw-b: rgba(217, 119, 6, 0.12);
+  /* 紫色强调（域名 chip / 请求类型），浅色下必须压到 6:1 以上 */
+  --purple: #6d28d9;        /* 7.10:1 */
+  --purple-g: rgba(109, 40, 217, 0.30);
+  --purple-b: rgba(109, 40, 217, 0.10);
 
-  --ip: #0284c7;
-  --ip-g: rgba(2, 132, 199, 0.16);
-  --ip-b: rgba(2, 132, 199, 0.12);
+  /* 设备色 - 浅色主题压暗到 4.5:1 以上 */
+  --hw: #b45309;            /* 4.68:1 */
+  --hw-g: rgba(180, 83, 9, 0.22);
+  --hw-b: rgba(180, 83, 9, 0.14);
+
+  --ip: #0369a1;            /* 5.53:1 */
+  --ip-g: rgba(3, 105, 161, 0.22);
+  --ip-b: rgba(3, 105, 161, 0.14);
 
   --slot-idle: rgba(15, 23, 42, 0.10);
 
@@ -113,13 +123,18 @@
   --err: #fb7185;
   --err-g: rgba(251, 113, 133, 0.3);
 
+  /* 紫色强调（域名 chip / 请求类型） */
+  --purple: #c084fc;
+  --purple-g: rgba(192, 132, 252, 0.32);
+  --purple-b: rgba(192, 132, 252, 0.14);
+
   /* 设备色：芓翕（华为）荧光绿 / 楷依（iPad）荧光葡萄紫 */
   --hw: #a3e635;
   --hw-g: rgba(163, 230, 53, 0.38);
   --hw-b: rgba(163, 230, 53, 0.22);
 
-  --ip: #a855f7;
-  --ip-g: rgba(168, 85, 247, 0.38);
+  --ip: #b47aff;            /* 6.07:1（原 #a855f7 只有 4.49） */
+  --ip-g: rgba(180, 122, 255, 0.38);
   --ip-b: rgba(168, 85, 247, 0.22);
 
   /* 巴斯主题：环形与时间轴用白色系唱主角，设备色退到描边 */
@@ -387,3 +402,24 @@ body .font-mono {
 ::-webkit-scrollbar { width: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--t3); border-radius: 3px; }
+
+/* ━━ 触屏设备：可点控件最小 44×44px（Apple HIG 移动端最小 44pt） ━━ */
+@media (pointer: coarse) {
+  button,
+  select,
+  input:not([type="checkbox"]):not([type="radio"]),
+  a[href] {
+    min-height: 44px;
+  }
+  button,
+  a[href],
+  select,
+  input:not([type="checkbox"]):not([type="radio"]) {
+    min-width: 44px;
+  }
+  /* 导航 Link 原本是 flex 行内元素，补成 flex 容器才能撑高 */
+  a[href] {
+    display: inline-flex;
+    align-items: center;
+  }
+}

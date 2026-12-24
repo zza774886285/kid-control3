@@ -39,7 +39,7 @@ function AppRow({
         className="shrink-0 px-3 py-1 rounded-full text-xs font-medium cursor-pointer transition-all disabled:opacity-40"
         style={
           app.enabled
-            ? { background: "rgba(34,197,94,0.15)", border: "1px solid rgba(34,197,94,0.35)", color: "#22c55e" }
+            ? { background: "rgba(34,197,94,0.15)", border: "1px solid rgba(34,197,94,0.35)", color: "var(--ok)" }
             : { background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)", color: "var(--t3)" }
         }
       >
@@ -110,7 +110,7 @@ export default function MonitorApps() {
         关掉的 App 不计入时长、也不进时间线。改完最多 1 分钟生效，当天已记的分钟数会按新口径重算。
       </p>
       {msg && (
-        <div className="text-xs mb-2 px-3 py-1.5 rounded-lg" style={{ background: "rgba(59,130,246,0.12)", color: "#93c5fd" }}>
+        <div className="text-xs mb-2 px-3 py-1.5 rounded-lg" style={{ background: "rgba(59,130,246,0.12)", color: "var(--ip)" }}>
           {msg}
         </div>
       )}
