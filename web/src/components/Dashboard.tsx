@@ -4,6 +4,37 @@ import { fetchData, fetchRecentActivity, kidAdjust, kidSetRemaining, pauseDevice
 import RealTimeActivity from "./RealTimeActivity";
 import { isHuawei } from "../utils/device";
 
+
+/** 用量环：lucian #099 的「第二圈叠走 + 超限带影端头」技法（单环版，SVG 描边） */
+function UsageRing({ ratio, color, over }: { ratio: number; color: string; over: boolean }) {
+  const R = 33, C = 2 * Math.PI * R, SW = 8;
+  const a = Math.max(0, Math.min(ratio, 1));
+  const b = Math.max(0, Math.min(ratio - 1, 1));
+  const ang = ratio * Math.PI * 2;
+  const cx = 42 + Math.cos(ang - Math.PI / 2) * R;
+  const cy = 42 + Math.sin(ang - Math.PI / 2) * R;
+  return (
+    <svg viewBox="0 0 84 84" className="w-[76px] h-[76px] shrink-0" aria-hidden="true">
+      <circle cx="42" cy="42" r={R} fill="none" stroke="rgba(148,163,184,0.16)" strokeWidth={SW} />
+      <circle
+        cx="42" cy="42" r={R} fill="none" stroke={color} strokeWidth={SW} strokeLinecap="round"
+        transform="rotate(-90 42 42)"
+        strokeDasharray={`${(a * C).toFixed(2)} ${C.toFixed(2)}`}
+        style={{ transition: "stroke-dasharray .9s cubic-bezier(.2,.8,.2,1)" }}
+      />
+      {b > 0 && (
+        <circle
+          cx="42" cy="42" r={R} fill="none" stroke={color} strokeWidth={SW} strokeLinecap="round"
+          transform="rotate(-90 42 42)"
+          strokeDasharray={`${(b * C).toFixed(2)} ${C.toFixed(2)}`}
+          style={{ transition: "stroke-dasharray .9s cubic-bezier(.2,.8,.2,1)" }}
+        />
+      )}
+      {over && <circle cx={cx} cy={cy} r={SW / 2} fill={color} style={{ filter: "drop-shadow(0 0 2.5px rgba(0,0,0,.55))" }} />}
+    </svg>
+  );
+}
+
 function MiniBar({
   value,
   max,
@@ -200,12 +231,6 @@ export default function Dashboard() {
           const remainMin =
             limitMin === null ? null : Math.max(limitMin - usageMin, 0);
           const over = limitMin !== null && usageMin >= limitMin;
-          // 环填「剩余」比例：越玩越短，超限时整环变红（提示已用完）
-          const pctRemain =
-            limitMin && limitMin > 0
-              ? Math.max(0, Math.min(((limitMin - usageMin) / limitMin) * 100, 100))
-              : 0;
-          const ringPct = over ? 100 : pctRemain;
           const isPaused = data?.config?.[`PAUSE_${dev.mac.toUpperCase()}`] === "true";
           const isBlocked = data?.config?.[`SWITCH_${dev.mac.toUpperCase()}`] === "false";
 
@@ -270,18 +295,16 @@ export default function Dashboard() {
                   {/* 使用时间环形：环里只放数字，"剩余分钟"放环外 */}
                   <div className="flex flex-col items-center gap-1 shrink-0">
                     <div
-                      className="relative w-[72px] h-[72px] rounded-full grid place-items-center"
-                      style={{
-                        background: `conic-gradient(${over ? "var(--err)" : dc.ring} ${ringPct}%, rgba(148,163,184,0.14) 0)`,
-                        boxShadow: over ? "0 0 18px rgba(239,68,68,0.35)" : `0 0 18px ${dc.g}`,
-                      }}
+                      className="relative w-[76px] h-[76px] grid place-items-center"
+                      style={{ filter: over ? "drop-shadow(0 0 10px rgba(239,68,68,0.35))" : `drop-shadow(0 0 10px ${dc.g})` }}
                     >
-                      <div
-                        className="absolute inset-[6px] rounded-full"
-                        style={{ background: "var(--bg-solid)" }}
+                      <UsageRing
+                        ratio={limitMin && limitMin > 0 ? usageMin / limitMin : 0}
+                        color={over ? "var(--err)" : dc.ring}
+                        over={over}
                       />
                       <div
-                        className="relative text-[26px] font-bold font-mono leading-none"
+                        className="absolute text-[26px] font-bold font-mono leading-none"
                         style={{ color: over ? "var(--err)" : "var(--t1)" }}
                       >
                         {remainMin ?? "--"}
