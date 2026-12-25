@@ -285,7 +285,7 @@ export default function LogsPage() {
       {/* 全天时间条 */}
       <div className="rounded-2xl glass p-5">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="text-[15px] font-semibold" style={{ color: "var(--t1)" }}>全天分布（00:00 – 24:00）</h3>
+          <h2 className="text-[15px] font-semibold" style={{ color: "var(--t1)" }}>全天分布（00:00 – 24:00）</h2>
           <div className="flex items-center gap-3 text-[11px]" style={{ color: "var(--t3)" }}>
             <span><span style={{ color: CATEGORY_COLOR.video }}>■</span> 视频</span>
             <span><span style={{ color: CATEGORY_COLOR.game }}>■</span> 游戏</span>

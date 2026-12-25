@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "*"
+        ],
+        "createdAt": "2026-12-25T03:35:25.273Z",
+        "reason": "极简主题侧栏选中态按设计规范用 2px 主色细条，属有意为之"
+      }
+    ]
+  }
+}

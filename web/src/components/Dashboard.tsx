@@ -255,51 +255,53 @@ export default function Dashboard() {
         const near = ratio >= 0.8;
         const segPct = (v: number) => (totalLimit > 0 ? `${Math.min((v / totalLimit) * 100, 100)}%` : "0%");
 
-        const kpis = [
-          { label: "今日总用时", value: `${totalUsage}`, unit: "分钟", color: "var(--acc)" },
-          { label: "在线设备", value: `${onlineCount}/${data.devices.length}`, unit: "", color: "var(--ok)" },
-          {
-            label: blockedCount > 0 ? "台已断网" : "管控状态",
-            value: blockedCount > 0 ? `${blockedCount}` : "正常",
-            unit: "",
-            color: blockedCount > 0 ? "var(--err)" : "var(--ok)",
-          },
-        ];
         return (
           <div className="glass rounded-2xl px-5 py-3">
-            <div className="grid grid-cols-3">
-              {kpis.map((k, i) => (
-                <div
-                  key={k.label}
-                  className={i ? "pl-4" : ""}
-                  style={i ? { borderLeft: "1px solid var(--glass-b)" } : undefined}
-                >
-                  <div className="text-[11px]" style={{ color: "var(--t3)" }}>{k.label}</div>
-                  <div className="flex items-baseline gap-1 mt-0.5">
-                    <RollingNumber
-                      className="text-xl font-bold font-mono whitespace-nowrap tracking-tight"
-                      style={{ color: k.color }}
-                      value={k.value}
-                    />
-                    {k.unit && <span className="text-[11px] whitespace-nowrap" style={{ color: "var(--t3)" }}>{k.unit}</span>}
-                  </div>
-                </div>
-              ))}
+            {/* 第一层：总用时（最突出） + 在线/状态（弱化为次要信息） */}
+            <div className="flex items-baseline justify-between gap-4">
+              <div className="flex items-baseline gap-1.5 min-w-0">
+                <span className="text-[11px] mr-1" style={{ color: "var(--t3)" }}>今日总用时</span>
+                <RollingNumber
+                  className="text-[28px] font-bold font-mono leading-none tracking-tight whitespace-nowrap"
+                  style={{ color: "var(--t1)" }}
+                  value={`${totalUsage}`}
+                />
+                <span className="text-xs" style={{ color: "var(--t2)" }}>分钟</span>
+              </div>
+              <div className="flex items-center gap-3 text-xs whitespace-nowrap" style={{ color: "var(--t2)" }}>
+                <span>在线设备 <span className="font-mono">{onlineCount}/{data.devices.length}</span></span>
+                <span style={{ width: 1, height: 12, background: "var(--glass-b)" }} />
+                <span style={blockedCount > 0 ? { color: "var(--err)" } : undefined}>
+                  管控状态 <span className="font-medium">{blockedCount > 0 ? `${blockedCount} 台断网` : "正常"}</span>
+                </span>
+              </div>
             </div>
-            <div
-              className="kpi-bar mt-2"
-              role="img"
-              aria-label={`今日已用 ${totalUsage} 分钟，限额 ${totalLimit} 分钟；视频 ${videoMin}、游戏 ${gameMin}、其他 ${otherMin}`}
-            >
-              <i style={{ width: segPct(videoMin), background: "var(--hw)" }} />
-              <i style={{ width: segPct(gameMin), background: "var(--purple)" }} />
-              <i style={{ width: segPct(otherMin), background: "var(--t3)" }} />
-            </div>
-            <div className="flex items-center justify-between mt-1 text-[11px]" style={{ color: "var(--t3)" }}>
-              <span>视频 {videoMin} · 游戏 {gameMin} · 其他 {otherMin}</span>
-              <span style={near ? { color: "var(--hw)" } : undefined}>
-                {totalUsage} / {totalLimit} 分钟 · {pct}%
+
+            {/* 第二层：进度条 + 分类明细放一起 */}
+            <div className="flex items-center gap-3 mt-2">
+              <div
+                className="kpi-bar"
+                role="img"
+                aria-label={`今日已用 ${totalUsage} 分钟，限额 ${totalLimit} 分钟（${pct}%）；视频 ${videoMin}、游戏 ${gameMin}、其他 ${otherMin}`}
+              >
+                {minimal ? (
+                  <i style={{ width: `${Math.round(ratio * 100)}%`, background: "var(--acc)" }} />
+                ) : (
+                  <>
+                    <i style={{ width: segPct(videoMin), background: "var(--hw)" }} />
+                    <i style={{ width: segPct(gameMin), background: "var(--purple)" }} />
+                    <i style={{ width: segPct(otherMin), background: "var(--t3)" }} />
+                  </>
+                )}
+              </div>
+              <span className="text-[11px] whitespace-nowrap" style={{ color: "var(--t3)" }}>
+                视频 {videoMin} · 游戏 {gameMin} · 其他 {otherMin}
               </span>
+            </div>
+
+            <div className="flex items-center justify-between mt-1.5 text-[11px]" style={{ color: "var(--t3)" }}>
+              <span>限额 {totalLimit} 分钟</span>
+              <span style={near ? { color: "var(--hw)" } : undefined}>{pct}%</span>
             </div>
           </div>
         );

@@ -21,13 +21,13 @@ function GroupHeader({ n, title, desc }: { n: string; title: string; desc: strin
   return (
     <div className="flex items-center gap-3">
       <span
-        className="w-5 h-5 rounded-md flex items-center justify-center text-[11px] font-bold shrink-0 font-mono"
+        className="w-5 h-5 rounded-md flex items-center justify-center text-[12px] font-bold shrink-0 font-mono"
         style={{ background: "var(--acc-g2)", color: "var(--acc)", border: "1px solid var(--acc-g)" }}
       >
         {n}
       </span>
       <span className="text-[13px] font-semibold shrink-0" style={{ color: "var(--t1)" }}>{title}</span>
-      <span className="text-[11px] truncate" style={{ color: "var(--t3)" }}>{desc}</span>
+      <span className="text-[12px] truncate" style={{ color: "var(--t3)" }}>{desc}</span>
       <span className="flex-1 h-px" style={{ background: "var(--border)" }} />
     </div>
   );
@@ -109,7 +109,7 @@ function GameIpManager() {
         <div className="flex flex-wrap gap-2 mb-2">
           {domains.map(d => (
             <span key={d} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full"
-              style={{ background: "rgba(179,175,220,0.15)", border: "1px solid rgba(179,175,220,0.3)", color: "var(--purple)" }}>
+              style={{ background: "var(--purple-b)", border: "1px solid var(--purple-g)", color: "var(--purple)" }}>
               {d}
               <button onClick={() => handleRemoveDomain(d)} aria-label={`删除域名 ${d}`} className="ml-1 cursor-pointer hover:opacity-70 px-2 py-1 rounded">×</button>
             </span>
@@ -220,7 +220,7 @@ function GameIpManager() {
             )}
           </div>
           {!autoExpanded && filteredAuto.length > visibleAuto.length && (
-            <div className="text-[11px] text-center mt-2" style={{ color: "var(--t3)" }}>
+            <div className="text-[12px] text-center mt-2" style={{ color: "var(--t3)" }}>
               还有 {filteredAuto.length - visibleAuto.length} 条未显示，点右上角展开或搜索缩小范围
             </div>
           )}
@@ -544,7 +544,7 @@ export default function SettingsPage() {
           className="px-6 py-2 rounded-xl font-semibold text-sm transition-all duration-200 cursor-pointer disabled:opacity-50"
           style={{
             background: "linear-gradient(135deg, #7f76b5, #6a6cb3)",
-            boxShadow: "0 4px 15px rgba(179,175,220,0.3)",
+            boxShadow: "var(--glow-btn, 0 4px 15px rgba(179,175,220,0.3))",
           }}
         >
           {saving ? "保存中..." : "💾 保存设置"}

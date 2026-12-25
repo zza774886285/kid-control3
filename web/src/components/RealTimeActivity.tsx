@@ -91,9 +91,9 @@ export default function RealTimeActivity({ windows, devices }: Props) {
               />
             )}
           </div>
-          <h3 className="text-sm font-semibold tracking-wide uppercase" style={{ color: "var(--t1)" }}>
+          <h2 className="text-sm font-semibold tracking-wide uppercase" style={{ color: "var(--t1)" }}>
             实时活动
-          </h3>
+          </h2>
         </div>
         <span className="text-xs font-mono" style={{ color: "var(--t3)" }}>{HHMM}</span>
       </div>
