@@ -566,7 +566,7 @@ body .font-mono {
 [data-theme="minimal"] button.rounded-lg,
 [data-theme="minimal"] button.rounded-xl { border-radius: 10px; }
 /* 卡片内边距 16px；进度条 4px */
-[data-theme="minimal"] .dev-card { padding: 16px; }
+[data-theme="minimal"] .glass { padding: 16px !important; }   /* 卡片内边距统一 16px */
 [data-theme="minimal"] .mini-bar { height: 4px; }
 [data-theme="minimal"] .kpi-bar { height: 4px; background: var(--ring-track); }
 /* 侧栏选中态：左侧 2px 主色细条 + 文字提亮，去掉整块底色 */
