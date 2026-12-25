@@ -480,3 +480,96 @@ body .font-mono {
 .kc-slide.is-done .kc-slide-lb{color:var(--ok);padding-left:0}
 .kc-slide.is-done .kc-slide-th{background:rgba(255,255,255,.22);color:var(--ok);cursor:default}
 .kc-slide.is-done .kc-slide-fill{opacity:0}
+
+/* ━━ Minimal 主题（去 AI 味）：中性灰阶 + 单主色（灰蓝）+ 无玻璃/渐变/光带 ━━ */
+[data-theme="minimal"] {
+  --bg: #0e0e10;
+  --bg-card: #18181b;
+  --bg-solid: #121214;
+  --border: rgba(255, 255, 255, 0.09);
+  --glass: #18181b;
+  --glass-b: rgba(255, 255, 255, 0.08);
+  --glow: transparent;
+
+  --t1: #ececf0;
+  --t2: #b9b9c0;
+  --t3: #8b8b93;
+
+  /* 单主色：灰蓝（饱和度 20%，全站唯一强调色） */
+  --acc: #93a4b8;
+  --acc-g: rgba(147, 164, 184, 0.38);
+  --acc-g2: rgba(147, 164, 184, 0.14);
+
+  /* 语义色：全部去饱和（低饱和状态色，不和主色抢戏） */
+  --ok: #7fae9d;
+  --err: #c98b8b;
+  --err-g: rgba(201, 139, 139, 0.28);
+
+  --purple: #a3a3ab;
+  --purple-g: rgba(163, 163, 171, 0.28);
+  --purple-b: rgba(163, 163, 171, 0.12);
+
+  /* 设备色退成中性明度差（靠明暗区分，不靠色相） */
+  --hw: #d0d0d6;
+  --hw-g: rgba(208, 208, 214, 0.32);
+  --hw-b: rgba(208, 208, 214, 0.16);
+
+  --ip: #93a4b8;
+  --ip-g: rgba(147, 164, 184, 0.34);
+  --ip-b: rgba(147, 164, 184, 0.16);
+
+  --ring-hw: #d0d0d6;
+  --ring-ip: #93a4b8;
+  --slot-hw: #d0d0d6;
+  --slot-ip: #93a4b8;
+  --slot-idle: rgba(255, 255, 255, 0.07);
+
+  --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.05);
+  --gradient-bg: #0e0e10;
+}
+[data-theme="minimal"] body::before { content: none; }
+[data-theme="minimal"] .glass { background: var(--glass); border-color: var(--glass-b); }
+[data-theme="minimal"] .glass::before,
+[data-theme="minimal"] .glass::after { content: none; }
+[data-theme="minimal"] * { backdrop-filter: none !important; }
+[data-theme="minimal"] .glass { box-shadow: var(--shadow-card); }
+/* 彩色描边一律压成中性细线（内联 style 里的彩色 rgba 只能靠 !important 压） */
+[data-theme="minimal"] [class] { border-color: rgba(255, 255, 255, 0.10) !important; }
+[data-theme="minimal"] button[class], [data-theme="minimal"] a[class], [data-theme="minimal"] input[class], [data-theme="minimal"] select[class] {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+/* 渐变按钮 → 单色主色 */
+[data-theme="minimal"] [style*="linear-gradient(135deg, rgb(127, 118, 181"],
+[data-theme="minimal"] [style*="linear-gradient(135deg, rgb(106, 108, 179"],
+[data-theme="minimal"] [style*="linear-gradient(135deg, rgb(254, 243, 199"] {
+  background-image: none !important;
+  background-color: var(--acc) !important;
+  color: #101014 !important;
+}
+[data-theme="minimal"] [style*="linear-gradient(180deg, transparent"] {
+  background-image: none !important;
+  background-color: var(--bg) !important;
+}
+
+/* ━━ Emoji → 线性图标（仅 minimal 生效；其它主题仍显示原 emoji） ━━ */
+.emi { display: inline; }
+.emi::before { content: none; }
+[data-theme="minimal"] .emi {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.18em;
+  color: currentColor;
+}
+[data-theme="minimal"] .emi-g { font-size: 0; line-height: 0; }
+[data-theme="minimal"] .emi::before {
+  content: "";
+  width: 1em;
+  height: 1em;
+  background-color: currentColor;
+  opacity: 0.9;
+  -webkit-mask: var(--emi) center / contain no-repeat;
+  mask: var(--emi) center / contain no-repeat;
+}

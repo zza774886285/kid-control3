@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Outlet, Link, useLocation } from "react-router-dom";
 import ThemeToggle from "./ThemeToggle";
+import { useTheme } from "../ThemeContext";
+import { setEmojiIcons } from "../emojiIcons";
 import { fetchData } from "../api";
 
 const NAV = [
@@ -12,6 +14,12 @@ const NAV = [
 
 export default function Layout() {
   const location = useLocation();
+  const { theme } = useTheme();
+
+  useEffect(() => {
+    setEmojiIcons(theme === "minimal");
+    return () => setEmojiIcons(false);
+  }, [theme, location.pathname]);
   const [backend, setBackend] = useState<string>("");
 
   useEffect(() => {

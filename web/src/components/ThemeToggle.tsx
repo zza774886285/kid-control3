@@ -1,13 +1,13 @@
 import { useTheme, THEME_META, type Theme } from "../ThemeContext";
 
-const ORDER: Theme[] = ["dark", "buzz", "light"];
+const ORDER: Theme[] = ["dark", "buzz", "light", "minimal"];
 
 export default function ThemeToggle() {
   const { theme, setTheme, cycle } = useTheme();
 
   return (
     <>
-      {/* 桌面：三个方块直选 */}
+      {/* 桌面：四个方块直选 */}
       <div
         className="hidden sm:flex items-center gap-1 rounded-xl p-1"
         style={{ background: "var(--bg-card)", border: "1px solid var(--border)" }}
