@@ -155,13 +155,17 @@ export default function Dashboard() {
           </div>
           <div className="sk h-3 w-24" />
         </div>
-        <div className="grid grid-cols-3 gap-3">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="glass rounded-2xl px-4 py-3">
-              <div className="sk h-3 w-16" />
-              <div className="sk h-6 w-12 mt-2" />
-            </div>
-          ))}
+        <div className="glass rounded-2xl px-5 py-4">
+          <div className="grid grid-cols-3">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className={i ? "pl-4" : ""}>
+                <div className="sk h-3 w-16" />
+                <div className="sk h-6 w-12 mt-2" />
+              </div>
+            ))}
+          </div>
+          <div className="sk h-1.5 w-full mt-3 rounded-full" />
+          <div className="sk h-3 w-40 mt-2" />
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {[0, 1].map((i) => (
@@ -231,13 +235,24 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* 顶部概览条：一眼看到今天整体状况 */}
+      {/* 顶部统计区：#426 三数字统计卡 + #472 分段用量条 */}
       {data.devices.length > 0 && (() => {
         const totalUsage = data.devices.reduce((s, d) => s + Math.round((d.usage_sec || 0) / 60), 0);
         const onlineCount = data.devices.filter((d) => d.online).length;
         const blockedCount = data.devices.filter(
           (d) => data?.config?.[`SWITCH_${d.mac.toUpperCase()}`] === "false",
         ).length;
+        const totalLimit = Math.round(
+          data.devices.reduce((s, d) => s + (Number.isFinite(d.limit_sec) ? d.limit_sec : 0), 0) / 60,
+        );
+        const videoMin = data.devices.reduce((s, d) => s + (d.daily_video_min || 0), 0);
+        const gameMin = data.devices.reduce((s, d) => s + (d.daily_game_min || 0), 0);
+        const otherMin = Math.max(0, totalUsage - videoMin - gameMin);
+        const ratio = totalLimit > 0 ? Math.min(totalUsage / totalLimit, 1) : 0;
+        const pct = totalLimit > 0 ? Math.round((totalUsage / totalLimit) * 100) : 0;
+        const near = ratio >= 0.8;
+        const segPct = (v: number) => (totalLimit > 0 ? `${Math.min((v / totalLimit) * 100, 100)}%` : "0%");
+
         const kpis = [
           { label: "今日总用时", value: `${totalUsage}`, unit: "分钟", color: "var(--acc)" },
           { label: "在线设备", value: `${onlineCount}/${data.devices.length}`, unit: "", color: "var(--ok)" },
@@ -249,16 +264,41 @@ export default function Dashboard() {
           },
         ];
         return (
-          <div className="kpi-grid grid grid-cols-3 gap-3">
-            {kpis.map((k) => (
-              <div key={k.label} className="glass rounded-2xl px-4 py-3">
-                <div className="text-[11px]" style={{ color: "var(--t3)" }}>{k.label}</div>
-                <div className="flex items-baseline gap-1 mt-1">
-                  <RollingNumber className="text-2xl font-bold font-mono whitespace-nowrap tracking-tight" style={{ color: k.color }} value={k.value} />
-                  {k.unit && <span className="text-xs whitespace-nowrap" style={{ color: "var(--t3)" }}>{k.unit}</span>}
+          <div className="glass rounded-2xl px-5 py-3">
+            <div className="grid grid-cols-3">
+              {kpis.map((k, i) => (
+                <div
+                  key={k.label}
+                  className={i ? "pl-4" : ""}
+                  style={i ? { borderLeft: "1px solid var(--glass-b)" } : undefined}
+                >
+                  <div className="text-[11px]" style={{ color: "var(--t3)" }}>{k.label}</div>
+                  <div className="flex items-baseline gap-1 mt-0.5">
+                    <RollingNumber
+                      className="text-xl font-bold font-mono whitespace-nowrap tracking-tight"
+                      style={{ color: k.color }}
+                      value={k.value}
+                    />
+                    {k.unit && <span className="text-[11px] whitespace-nowrap" style={{ color: "var(--t3)" }}>{k.unit}</span>}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
+            <div
+              className="kpi-bar mt-2"
+              role="img"
+              aria-label={`今日已用 ${totalUsage} 分钟，限额 ${totalLimit} 分钟；视频 ${videoMin}、游戏 ${gameMin}、其他 ${otherMin}`}
+            >
+              <i style={{ width: segPct(videoMin), background: "var(--hw)" }} />
+              <i style={{ width: segPct(gameMin), background: "var(--purple)" }} />
+              <i style={{ width: segPct(otherMin), background: "var(--t3)" }} />
+            </div>
+            <div className="flex items-center justify-between mt-1 text-[11px]" style={{ color: "var(--t3)" }}>
+              <span>视频 {videoMin} · 游戏 {gameMin} · 其他 {otherMin}</span>
+              <span style={near ? { color: "var(--hw)" } : undefined}>
+                {totalUsage} / {totalLimit} 分钟 · {pct}%
+              </span>
+            </div>
           </div>
         );
       })()}
