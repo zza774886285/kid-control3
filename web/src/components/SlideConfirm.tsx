@@ -52,7 +52,7 @@ export default function SlideConfirm({
       style={{ ["--kx" as string]: `${x}px` }}
     >
       <i className="kc-slide-fill" />
-      <span className="kc-slide-lb">{done ? "已禁止" : label}</span>
+      <span className="kc-slide-lb">{done ? "已禁止上网" : label}</span>
       <div
         className="kc-slide-th"
         role="slider"

@@ -10,7 +10,7 @@ import { useTheme } from "../ThemeContext";
 
 
 /** 用量环：lucian #099 的「第二圈叠走 + 超限带影端头」技法（单环版，SVG 描边） */
-function UsageRing({ ratio, color, over }: { ratio: number; color: string; over: boolean }) {
+function UsageRing({ ratio, color, over, className }: { ratio: number; color: string; over: boolean; className?: string }) {
   const R = 33, C = 2 * Math.PI * R, SW = 8;
   const a = Math.max(0, Math.min(ratio, 1));
   const b = Math.max(0, Math.min(ratio - 1, 1));
@@ -18,8 +18,8 @@ function UsageRing({ ratio, color, over }: { ratio: number; color: string; over:
   const cx = 42 + Math.cos(ang - Math.PI / 2) * R;
   const cy = 42 + Math.sin(ang - Math.PI / 2) * R;
   return (
-    <svg viewBox="0 0 84 84" className="w-[76px] h-[76px] shrink-0" aria-hidden="true">
-      <circle cx="42" cy="42" r={R} fill="none" stroke="rgba(148,163,184,0.16)" strokeWidth={SW} />
+    <svg viewBox="0 0 84 84" className={className || "w-[76px] h-[76px] shrink-0"} aria-hidden="true">
+      <circle cx="42" cy="42" r={R} fill="none" stroke="var(--ring-track, rgba(148,163,184,0.16))" strokeWidth={SW} />
       <circle
         cx="42" cy="42" r={R} fill="none" stroke={color} strokeWidth={SW} strokeLinecap="round"
         transform="rotate(-90 42 42)"
@@ -43,24 +43,26 @@ function MiniBar({
   value,
   max,
   color,
+  flat,
 }: {
   value: number;
   max: number;
   color: string;
+  flat?: boolean;
 }) {
   // max<=0 表示今天额度为 0（已用完），直接按 100% 画，避免 0/0 算出 NaN
   const pct = max <= 0 ? 100 : Math.min((value / max) * 100, 100);
   return (
     <div
-      className="h-1.5 rounded-full overflow-hidden"
-      style={{ background: "rgba(148,163,184,0.12)" }}
+      className="mini-bar h-1.5 rounded-full overflow-hidden"
+      style={{ background: flat ? "var(--ring-track, #2a2a2a)" : "rgba(148,163,184,0.12)" }}
     >
       <div
         className="h-full rounded-full transition-all duration-700"
         style={{
           width: `${pct}%`,
-          background: `linear-gradient(90deg, ${color}99, ${color})`,
-          boxShadow: `0 0 12px ${color}66`,
+          background: flat ? color : `linear-gradient(90deg, ${color}99, ${color})`,
+          boxShadow: flat ? "none" : `0 0 12px ${color}66`,
         }}
       />
     </div>
@@ -322,6 +324,7 @@ export default function Dashboard() {
           const remainMin =
             limitMin === null ? null : Math.max(limitMin - usageMin, 0);
           const over = limitMin !== null && usageMin >= limitMin;
+          const low = minimal && remainMin !== null && !over && remainMin <= 10;
           const isPaused = data?.config?.[`PAUSE_${dev.mac.toUpperCase()}`] === "true";
           const isBlocked = data?.config?.[`SWITCH_${dev.mac.toUpperCase()}`] === "false";
 
@@ -345,7 +348,7 @@ export default function Dashboard() {
           return (
             <div
               key={dev.mac}
-              className={`relative rounded-2xl p-5 transition-all duration-300 overflow-hidden glass ${glowClass}`}
+              className={`dev-card relative rounded-2xl p-5 transition-all duration-300 overflow-hidden glass ${glowClass}`}
             >
               {/* 背景光晕 shimmer */}
               {shimmerClass && (
@@ -386,17 +389,28 @@ export default function Dashboard() {
                   {/* 使用时间环形：环里只放数字，"剩余分钟"放环外 */}
                   <div className="flex flex-col items-center gap-1 shrink-0">
                     <div
-                      className="relative w-[76px] h-[76px] grid place-items-center"
-                      style={{ filter: over ? "drop-shadow(0 0 10px rgba(230,173,173,0.35))" : `drop-shadow(0 0 10px ${dc.g})` }}
+                      className={`relative grid place-items-center ${
+                        minimal ? "w-[68px] h-[68px]" : "w-[76px] h-[76px]"
+                      }`}
+                      style={{
+                        filter: minimal
+                          ? "none"
+                          : over
+                            ? "drop-shadow(0 0 10px rgba(230,173,173,0.35))"
+                            : `drop-shadow(0 0 10px ${dc.g})`,
+                      }}
                     >
                       <UsageRing
                         ratio={limitMin && limitMin > 0 ? usageMin / limitMin : 0}
-                        color={over ? "var(--err)" : dc.ring}
+                        color={over ? "var(--err)" : low ? "var(--warn)" : minimal ? "var(--acc)" : dc.ring}
                         over={over}
+                        className={minimal ? "w-[68px] h-[68px] shrink-0" : undefined}
                       />
                       <RollingNumber
-                        className="absolute text-[26px] font-bold font-mono leading-none"
-                        style={{ color: over ? "var(--err)" : "var(--t1)" }}
+                        className={`absolute font-bold font-mono leading-none ${
+                          minimal ? "text-[22px]" : "text-[26px]"
+                        }`}
+                        style={{ color: over ? "var(--err)" : low ? "var(--warn)" : "var(--t1)" }}
                         value={remainMin ?? "--"}
                       />
                     </div>
@@ -433,7 +447,8 @@ export default function Dashboard() {
                     <MiniBar
                       value={usageMin}
                       max={limitMin}
-                      color={over ? "var(--err)" : dc.c}
+                      color={over ? "var(--err)" : minimal ? "var(--acc)" : dc.c}
+                      flat={minimal}
                     />
                   )}
                 </div>
@@ -538,7 +553,7 @@ export default function Dashboard() {
                       if (!Number.isInteger(minutes) || minutes < 0) return;
                       run(() => kidSetRemaining(dev.mac, minutes), `${dev.name} 剩余时间设为 ${minutes} 分钟`);
                     }}
-                    className="px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer"
+                    className="set-btn px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer"
                     style={{
                       background: "var(--acc-g2)",
                       border: "1px solid var(--acc-g)",
