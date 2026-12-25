@@ -663,12 +663,7 @@ body .font-mono {
 
 .roll-input::placeholder { color: var(--t3); opacity: 1; }
 
-/* ━━ 极简主题收尾：侧栏收窄 + 分段控件 + 状态胶囊 ━━ */
-[data-theme="minimal"] aside { width: 176px !important; }
-@media (min-width: 768px) {
-  [data-theme="minimal"] .main-wrap { padding-left: 176px !important; }
-}
-
+/* ━━ 极简主题收尾：分段控件 + 状态胶囊 ━━ */
 .seg {
   display: inline-flex; align-items: stretch;
   border-radius: 12px; overflow: hidden;
