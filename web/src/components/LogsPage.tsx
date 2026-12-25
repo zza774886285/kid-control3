@@ -198,6 +198,7 @@ export default function LogsPage() {
         </div>
         <div className="flex items-center gap-2">
           <input
+            aria-label="选择日期"
             type="date"
             value={date}
             max={today()}

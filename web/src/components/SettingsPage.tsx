@@ -115,6 +115,7 @@ function GameIpManager() {
         </div>
         <div className="flex gap-2">
           <input value={newDomain} onChange={e => setNewDomain(e.target.value)}
+            aria-label="新增域名模式"
             placeholder="*.example.com"
             className={`flex-1 ${glassInput}`}
             style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)", color: "var(--t1)" }}
@@ -139,7 +140,7 @@ function GameIpManager() {
                 {ip.label && <span style={{ color: "var(--t3)" }}>({ip.label})</span>}
               </div>
               <button onClick={() => handleRemoveIp(ip.addr)}
-                className="cursor-pointer transition-colors" style={{ color: "rgba(230,173,173,0.9)" }}>删除</button>
+                className="cursor-pointer transition-colors" style={{ color: "var(--err)" }}>删除</button>
             </div>
           ))}
           {manualIps.length === 0 && (
@@ -148,11 +149,13 @@ function GameIpManager() {
         </div>
         <div className="flex gap-2">
           <input value={newIp} onChange={e => setNewIp(e.target.value)}
+            aria-label="新增 IP 或 CIDR"
             placeholder="IP 或 CIDR（如 1.2.3.4 或 10.0.0.0/24）"
             className={`flex-1 ${glassInput}`}
             style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)", color: "var(--t1)" }}
             onKeyDown={e => e.key === "Enter" && handleAddIp()} />
           <input value={newLabel} onChange={e => setNewLabel(e.target.value)}
+            aria-label="新增 IP 的备注（可选）"
             placeholder="备注（可选）"
             className={`w-28 ${glassInput}`}
             style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)", color: "var(--t1)" }} />
@@ -183,6 +186,7 @@ function GameIpManager() {
           <input
             value={ipQuery}
             onChange={e => setIpQuery(e.target.value)}
+            aria-label="搜索自动发现的 IP 或标签"
             placeholder="搜索 IP 或标签…"
             className="w-full mb-2 px-3 py-2 rounded-lg text-xs outline-none"
             style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", color: "var(--t1)" }}
@@ -196,7 +200,7 @@ function GameIpManager() {
                   {ip.first_seen && <span style={{ color: "var(--t3)" }}>{ip.first_seen}</span>}
                 </div>
                 <button onClick={() => handleRemoveIp(ip.addr)}
-                  className="cursor-pointer transition-colors" style={{ color: "rgba(230,173,173,0.9)" }}>删除</button>
+                  className="cursor-pointer transition-colors" style={{ color: "var(--err)" }}>删除</button>
               </div>
             ))}
             {visibleAuto.length === 0 && (
@@ -359,15 +363,16 @@ export default function SettingsPage() {
                 <button
                   onClick={() => removeTablet(mac)}
                   className="text-xs cursor-pointer transition-colors"
-                  style={{ color: "rgba(230,173,173,0.9)" }}
+                  style={{ color: "var(--err)" }}
                 >
                   删除
                 </button>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs block mb-1" style={{ color: "var(--t3)" }}>设备名称</label>
+                  <label htmlFor={`tbl-${mac}-name`} className="text-xs block mb-1" style={{ color: "var(--t3)" }}>设备名称</label>
                   <input
+                    id={`tbl-${mac}-name`}
                     value={tablet.name}
                     onChange={(e) => updateTablet(mac, "name", e.target.value)}
                     className={`${glassInput} ${inputFocus}`}
@@ -376,8 +381,9 @@ export default function SettingsPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-xs block mb-1" style={{ color: "var(--t3)" }}>MAC 地址</label>
+                  <label htmlFor={`tbl-${mac}-mac`} className="text-xs block mb-1" style={{ color: "var(--t3)" }}>MAC 地址</label>
                   <input
+                    id={`tbl-${mac}-mac`}
                     value={tablet.mac}
                     onChange={(e) => updateTablet(mac, "mac", e.target.value)}
                     className={`${glassInput} ${inputFocus}`}
@@ -386,8 +392,9 @@ export default function SettingsPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-xs block mb-1" style={{ color: "var(--t3)" }}>IP（可选）</label>
+                  <label htmlFor={`tbl-${mac}-ip`} className="text-xs block mb-1" style={{ color: "var(--t3)" }}>IP（可选）</label>
                   <input
+                    id={`tbl-${mac}-ip`}
                     value={tablet.ip}
                     onChange={(e) => updateTablet(mac, "ip", e.target.value)}
                     className={`${glassInput} ${inputFocus}`}
@@ -396,8 +403,9 @@ export default function SettingsPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-xs block mb-1" style={{ color: "var(--t3)" }}>IPv6 规则 comment</label>
+                  <label htmlFor={`tbl-${mac}-ipv6`} className="text-xs block mb-1" style={{ color: "var(--t3)" }}>IPv6 规则 comment</label>
                   <input
+                    id={`tbl-${mac}-ipv6`}
                     value={tablet.ipv6_comment}
                     onChange={(e) => updateTablet(mac, "ipv6_comment", e.target.value)}
                     className={`${glassInput} ${inputFocus}`}
@@ -406,10 +414,11 @@ export default function SettingsPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-xs block mb-1" style={{ color: "var(--t3)" }}>
+                  <label htmlFor={`tbl-${mac}-curfew`} className="text-xs block mb-1" style={{ color: "var(--t3)" }}>
                     定时断网（每天到此时间断网，留空=不启用）
                   </label>
                   <input
+                    id={`tbl-${mac}-curfew`}
                     type="time"
                     value={tablet.curfew}
                     onChange={(e) => updateTablet(mac, "curfew", e.target.value)}
@@ -466,8 +475,9 @@ export default function SettingsPage() {
         <h3 className="text-[15px] font-semibold mb-3" style={{ color: "var(--t1)" }}>⏰ 时间规则</h3>
         <div className="space-y-3">
           <div className="grid grid-cols-3 gap-3 items-center">
-            <label className="text-sm" style={{ color: "var(--t2)" }}>每日额度（分钟）</label>
+            <label htmlFor="set-daily-limit" className="text-sm" style={{ color: "var(--t2)" }}>每日额度（分钟）</label>
             <input
+              id="set-daily-limit"
               type="number"
               value={settings.DAILY_LIMIT || "60"}
               onChange={(e) => update("DAILY_LIMIT", e.target.value)}
@@ -487,8 +497,9 @@ export default function SettingsPage() {
         <h3 className="text-[15px] font-semibold mb-3" style={{ color: "var(--t1)" }}>📡 采集设置</h3>
         <div className="space-y-3">
           <div className="grid grid-cols-3 gap-3 items-center">
-            <label className="text-sm" style={{ color: "var(--t2)" }}>DNS 采集间隔（秒）</label>
+            <label htmlFor="set-dns-interval" className="text-sm" style={{ color: "var(--t2)" }}>DNS 采集间隔（秒）</label>
             <input
+              id="set-dns-interval"
               type="number"
               value={settings.DNS_INTERVAL || "60"}
               onChange={(e) => update("DNS_INTERVAL", e.target.value)}
@@ -508,7 +519,7 @@ export default function SettingsPage() {
 
       {/* 保存按钮 */}
       <div
-        className="flex items-center gap-3 sticky bottom-0 py-3 -mx-1 px-1"
+        className="save-bar flex items-center gap-3 sticky bottom-0 py-3 -mx-1 px-1"
         style={{ background: "linear-gradient(180deg, transparent, var(--bg) 35%)" }}
       >
         <button

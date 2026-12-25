@@ -1,13 +1,13 @@
 import { useTheme, THEME_META, type Theme } from "../ThemeContext";
 
-const ORDER: Theme[] = ["dark", "buzz", "light", "minimal"];
+const ORDER: Theme[] = ["dark", "buzz", "light", "minimal", "auto"];
 
 export default function ThemeToggle() {
   const { theme, setTheme, cycle } = useTheme();
 
   return (
     <>
-      {/* 桌面：四个方块直选 */}
+      {/* 桌面：五个方块直选（含跟随系统） */}
       <div
         className="hidden sm:flex items-center gap-1 rounded-xl p-1"
         style={{ background: "var(--bg-card)", border: "1px solid var(--border)" }}
@@ -21,7 +21,7 @@ export default function ThemeToggle() {
               title={THEME_META[t].label}
               aria-label={`切换到${THEME_META[t].label}主题`}
               aria-pressed={active}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-base transition-all cursor-pointer"
+              className="w-7 h-7 rounded-lg flex items-center justify-center text-[15px] transition-all cursor-pointer"
               style={{
                 background: active ? "var(--acc-g2)" : "transparent",
                 border: `1px solid ${active ? "var(--acc-g)" : "transparent"}`,

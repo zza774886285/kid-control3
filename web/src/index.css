@@ -22,91 +22,89 @@
 /* ━━ Dark Theme (默认) ━━ */
 :root,
 [data-theme="dark"] {
-  --bg: #0b1220;
-  --bg-card: #1e293b;
-  --bg-solid: #0f172a;
-  --border: rgba(148, 163, 184, 0.14);
-  --glass: #1b2637;
-  --glass-b: rgba(148, 163, 184, 0.16);
-  --glow: rgba(6, 182, 212, 0.12);
+  /* Apple 系统色（dark）：systemBackground #000 / secondarySystemBackground #1C1C1E */
+  --bg: #000000;
+  --bg-card: #1c1c1e;
+  --bg-solid: #1c1c1e;
+  --border: rgba(84, 84, 88, 0.65);
+  --glass: #1c1c1e;
+  --glass-b: rgba(84, 84, 88, 0.65);
+  --glow: transparent;
 
-  --t1: #f1f5f9;
-  --t2: #cbd5e1;
-  --t3: #94a3b8;
+  --t1: #ffffff;
+  --t2: #98989e;
+  --t3: #8e8e93;
 
-  --acc: #06b6d4;
-  --acc-g: rgba(6, 182, 212, 0.4);
-  --acc-g2: rgba(6, 182, 212, 0.15);
+  /* systemBlue（略提亮，保证在选中底色上仍 ≥4.5:1） */
+  --acc: #3f9bff;
+  --acc-g: rgba(63, 155, 255, 0.42);
+  --acc-g2: rgba(63, 155, 255, 0.16);
 
-  --ok: #79c4a7;
-  --err: #e6adad;           /* 5.29:1 on 卡片（原 #ef4444 只有 3.89） */
-  --err-g: rgba(230, 173, 173, 0.3);
+  --ok: #30d158;
+  --err: #ff6f66;
+  --err-g: rgba(255, 111, 102, 0.3);
 
-  /* 紫色强调（域名 chip / 请求类型） */
-  --purple: #b3afdc;
-  --purple-g: rgba(179, 175, 220, 0.32);
-  --purple-b: rgba(179, 175, 220, 0.14);
+  --purple: #ce8af5;
+  --purple-g: rgba(206, 138, 245, 0.32);
+  --purple-b: rgba(206, 138, 245, 0.14);
 
-  /* 设备色 */
-  --hw: #d2ae6e;
-  --hw-g: rgba(210, 174, 110, 0.35);
-  --hw-b: rgba(210, 174, 110, 0.2);
+  --hw: #ff9f0a;
+  --hw-g: rgba(255, 159, 10, 0.35);
+  --hw-b: rgba(255, 159, 10, 0.2);
 
-  --ip: #8fbcd6;
-  --ip-g: rgba(143, 188, 214, 0.35);
-  --ip-b: rgba(143, 188, 214, 0.2);
+  --ip: #64d2ff;
+  --ip-g: rgba(100, 210, 255, 0.35);
+  --ip-b: rgba(100, 210, 255, 0.2);
 
-  /* 环形与时间轴方块的颜色（暗色主题跟设备色，巴斯主题用白/淡紫） */
   --ring-hw: var(--hw);
   --ring-ip: var(--ip);
   --slot-hw: var(--hw);
   --slot-ip: var(--ip);
   --slot-idle: rgba(255, 255, 255, 0.08);
 
-  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 30px -18px rgba(0, 0, 0, 0.7);
-  --gradient-bg: linear-gradient(165deg, #070d1c 0%, #101c38 45%, #091a24 100%);
+  --shadow-card: none;
+  --gradient-bg: #000000;
 }
 
 /* ━━ Light Theme（瑞士白） ━━ */
 [data-theme="light"] {
-  --bg: #f5f7fa;
+  /* Apple 系统色（light）：systemBackground #F2F2F7 / 卡片 #FFFFFF */
+  --bg: #f2f2f7;
   --bg-card: #ffffff;
   --bg-solid: #ffffff;
-  --border: rgba(15, 23, 42, 0.08);
+  --border: rgba(60, 60, 67, 0.29);
   --glass: #ffffff;
-  --glass-b: rgba(15, 23, 42, 0.08);
-  --glow: rgba(6, 182, 212, 0.08);
+  --glass-b: rgba(60, 60, 67, 0.18);
+  --glow: transparent;
 
-  --t1: #0f172a;
-  --t2: #475569;
-  --t3: #556070;            /* 4.5:1 达标（原 #94a3b8 只有 2.39:1） */
+  --t1: #000000;
+  --t2: #66666e;
+  --t3: #6c6c70;
 
-  --acc: #0e7490;
-  --acc-g: rgba(14, 116, 144, 0.22);
-  --acc-g2: rgba(14, 116, 144, 0.10);
+  --acc: #0057b8;
+  --acc-g: rgba(0, 87, 184, 0.22);
+  --acc-g2: rgba(0, 87, 184, 0.10);
 
-  --ok: #33665a;            /* 5.11:1 */
-  --err: #7a4a4a;           /* 6.03:1 */
-  --err-g: rgba(122, 74, 74, 0.14);
+  --ok: #1f7a36;
+  --err: #c81e1e;
+  --err-g: rgba(200, 30, 30, 0.14);
 
-  /* 紫色强调（域名 chip / 请求类型），浅色下必须压到 6:1 以上 */
-  --purple: #5a4f8e;        /* 7.10:1 */
-  --purple-g: rgba(90, 79, 142, 0.30);
-  --purple-b: rgba(90, 79, 142, 0.10);
+  --purple: #7f3da0;
+  --purple-g: rgba(127, 61, 160, 0.30);
+  --purple-b: rgba(127, 61, 160, 0.10);
 
-  /* 设备色 - 浅色主题压暗到 4.5:1 以上 */
-  --hw: #6f5730;            /* 4.68:1 */
-  --hw-g: rgba(111, 87, 48, 0.22);
-  --hw-b: rgba(111, 87, 48, 0.14);
+  --hw: #b84e00;
+  --hw-g: rgba(184, 78, 0, 0.22);
+  --hw-b: rgba(184, 78, 0, 0.14);
 
-  --ip: #3a5f75;            /* 5.53:1 */
-  --ip-g: rgba(58, 95, 117, 0.22);
-  --ip-b: rgba(58, 95, 117, 0.14);
+  --ip: #0a6ca0;
+  --ip-g: rgba(10, 108, 160, 0.22);
+  --ip-b: rgba(10, 108, 160, 0.14);
 
-  --slot-idle: rgba(15, 23, 42, 0.10);
+  --slot-idle: rgba(60, 60, 67, 0.16);
 
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -18px rgba(15, 23, 42, 0.35);
-  --gradient-bg: linear-gradient(180deg, #f8fafc 0%, #eef2f7 100%);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px -18px rgba(0, 0, 0, 0.25);
+  --gradient-bg: #f2f2f7;
 }
 
 /* ━━ Buzz 主题（巴斯光年·暗：深空紫底 + 荧光绿 + 萤光葡萄紫 + 橙） ━━ */
@@ -160,7 +158,8 @@
 /* ━━ 基础样式 ━━ */
 body {
   margin: 0;
-  font-family: 'WenQuanYi Micro Hei', 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'PingFang SC',
+    'Hiragino Sans GB', system-ui, 'Segoe UI', 'Microsoft YaHei', 'WenQuanYi Micro Hei', 'Inter', sans-serif;
   -webkit-font-smoothing: antialiased;
   background: var(--gradient-bg);
   background-attachment: fixed;
@@ -173,6 +172,7 @@ body {
 #root { min-height: 100vh; }
 
 /* ━━ 背景氛围光（深浅主题各一套，避免大面积死平） ━━ */
+[data-theme="dark"] body::before { content: none; }
 body::before {
   content: '';
   position: fixed;
@@ -184,7 +184,7 @@ body::before {
     radial-gradient(720px 440px at 94% 4%, rgba(245, 158, 11, 0.10), transparent 60%),
     radial-gradient(900px 640px at 50% 112%, rgba(99, 102, 241, 0.12), transparent 62%);
 }
-[data-theme="light"] body::before {
+[data-theme="light"] body::before { content: none;
   background:
     radial-gradient(900px 520px at 10% -8%, rgba(8, 145, 178, 0.10), transparent 62%),
     radial-gradient(720px 440px at 94% 4%, rgba(217, 119, 6, 0.06), transparent 60%);
@@ -204,14 +204,8 @@ body::before {
   box-shadow: var(--shadow-card);
   position: relative;
 }
-[data-theme="dark"] .glass {
-  background:
-    linear-gradient(165deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.012) 40%, transparent 72%),
-    #1b2637;
-}
-[data-theme="light"] .glass {
-  background: linear-gradient(165deg, #ffffff 0%, #ffffff 55%, #fbfdff 100%);
-}
+[data-theme="dark"] .glass { background: #1c1c1e; }
+[data-theme="light"] .glass { background: #ffffff; }
 [data-theme="buzz"] .glass {
   background:
     linear-gradient(168deg, rgba(167, 139, 250, 0.12) 0%, rgba(167, 139, 250, 0.03) 45%, transparent 75%),
@@ -403,7 +397,7 @@ body::before {
 
 /* ━━ 等宽类：数字保持等宽对齐，中文仍用微米黑 ━━ */
 body .font-mono {
-  font-family: 'WenQuanYi Micro Hei', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: 'SF Mono', ui-monospace, SFMono-Regular, Menlo, 'WenQuanYi Micro Hei', monospace;
   font-variant-numeric: tabular-nums;
 }
 
@@ -572,4 +566,9 @@ body .font-mono {
   opacity: 0.9;
   -webkit-mask: var(--emi) center / contain no-repeat;
   mask: var(--emi) center / contain no-repeat;
+}
+
+/* ━━ 手机底部 Tab Bar（HIG）：设置页底部保存条要让开标签栏 ━━ */
+@media (max-width: 767px) {
+  .save-bar { bottom: calc(55px + env(safe-area-inset-bottom, 0px)) !important; }
 }

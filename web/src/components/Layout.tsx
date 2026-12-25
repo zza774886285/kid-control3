@@ -91,7 +91,7 @@ export default function Layout() {
         </nav>
 
         <div
-          className="px-4 py-4 shrink-0 flex items-center justify-between"
+          className="px-4 py-3 shrink-0 flex flex-col gap-2 items-start"
           style={{ borderTop: "1px solid var(--glass-b)" }}
         >
           <div className="flex items-center gap-2 text-xs" style={{ color: "var(--t3)" }}>
@@ -125,7 +125,24 @@ export default function Layout() {
             </div>
             <ThemeToggle />
           </div>
-          <nav className="flex items-center gap-1 px-3 pb-2 overflow-x-auto">
+        </header>
+
+        <main className="flex-1 w-full max-w-5xl mx-auto px-4 py-6 pb-28 md:pb-6 md:px-8">
+          <Outlet />
+        </main>
+
+        {/* ━━ 手机底部 Tab Bar（HIG：底部标签栏） ━━ */}
+        <nav
+          className="md:hidden fixed bottom-0 left-0 right-0 z-50 glass"
+          aria-label="主导航"
+          style={{
+            position: "fixed",
+            borderTop: "1px solid var(--glass-b)",
+            borderRadius: 0,
+            paddingBottom: "env(safe-area-inset-bottom, 0px)",
+          }}
+        >
+          <div className="grid grid-cols-4">
             {NAV.map((item) => {
               const active = isActive(item.path);
               return (
@@ -133,24 +150,16 @@ export default function Layout() {
                   key={item.path}
                   to={item.path}
                   aria-current={active ? "page" : undefined}
-                  className="flex items-center gap-2 px-3 py-2 rounded-full text-sm font-medium transition-all duration-200 shrink-0"
-                  style={
-                    active
-                      ? { background: "var(--acc-g2)", color: "var(--acc)" }
-                      : { color: "var(--t3)" }
-                  }
+                  className="flex flex-col items-center justify-center gap-1 h-[52px] text-[11px] font-medium"
+                  style={{ color: active ? "var(--acc)" : "var(--t3)" }}
                 >
-                  <span className="text-base" aria-hidden="true">{item.icon}</span>
+                  <span className="text-[19px] leading-none" aria-hidden="true">{item.icon}</span>
                   <span>{item.label}</span>
                 </Link>
               );
             })}
-          </nav>
-        </header>
-
-        <main className="flex-1 w-full max-w-5xl mx-auto px-4 py-6 md:px-8">
-          <Outlet />
-        </main>
+          </div>
+        </nav>
       </div>
     </div>
   );

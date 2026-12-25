@@ -717,6 +717,7 @@ function AdminPointsConfigEditor({ balances }: { balances: PointsBalance[] }) {
             <div key={key} className="flex items-center gap-3">
               <span className="w-20 text-sm" style={{ color: "var(--t2)" }}>{LABELS[key]}</span>
               <input
+                aria-label={`${LABELS[key]} 每次积分`}
                 type="number"
                 min={0}
                 max={999}
@@ -876,6 +877,7 @@ function AdminAdjustPanel({ balances }: { balances: PointsBalance[] }) {
         <div className="flex flex-col gap-1">
           <label className="text-xs" style={{ color: "var(--t3)" }}>积分（正加负减）</label>
           <input
+            aria-label="调整积分（正加负减）"
             type="number"
             className="w-28 px-3 py-2 rounded-lg text-sm"
             style={glassInput}
@@ -887,6 +889,7 @@ function AdminAdjustPanel({ balances }: { balances: PointsBalance[] }) {
         <div className="flex flex-col gap-1">
           <label className="text-xs" style={{ color: "var(--t3)" }}>备注</label>
           <input
+            aria-label="备注（可选）"
             className="w-40 px-3 py-2 rounded-lg text-sm"
             style={glassInput}
             placeholder="可选"

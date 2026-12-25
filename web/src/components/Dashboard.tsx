@@ -397,6 +397,7 @@ export default function Dashboard() {
                     type="number"
                     min={0}
                     step={1}
+                    aria-label={`给 ${dev.name} 设定分钟数`}
                     placeholder="分钟"
                     value={remainingInputs[dev.mac] ?? ""}
                     onChange={(e) => setRemainingInputs((prev) => ({ ...prev, [dev.mac]: e.target.value }))}
