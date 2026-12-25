@@ -34,15 +34,15 @@ const STATUS_MAP: Record<string, { label: string; color: string }> = {
 };
 
 const REQUEST_TYPE_LABELS: Record<string, string> = { tutoring: "补课", homework: "作业", other: "其他" };
-const REQUEST_TYPE_COLORS: Record<string, string> = { tutoring: "#8b5cf6", homework: "#3b82f6", other: "#14b8a6" };
+const REQUEST_TYPE_COLORS: Record<string, string> = { tutoring: "#7f76b5", homework: "#5f86b8", other: "#4f9a94" };
 
-const KID_COLORS: Record<string, string> = { lisa: "#8b5cf6", huawei: "#f97316" };
+const KID_COLORS: Record<string, string> = { lisa: "#7f76b5", huawei: "#c08055" };
 
 function getUserColor(username: string): string {
   for (const [key, color] of Object.entries(KID_COLORS)) {
     if (username.includes(key)) return color;
   }
-  return "#8b5cf6";
+  return "#7f76b5";
 }
 
 function formatTimeAgo(dateStr: string): string {
@@ -229,9 +229,9 @@ export default function PointsPage({ hideAdmin = false }: { hideAdmin?: boolean 
                 style={
                   currentUserId === b.user_id
                     ? {
-                        background: "linear-gradient(135deg, #8b5cf6, #6366f1)",
+                        background: "linear-gradient(135deg, #7f76b5, #6a6cb3)",
                         color: "#fff",
-                        boxShadow: "0 4px 16px rgba(99,102,241,0.4)",
+                        boxShadow: "0 4px 16px rgba(179,175,220,0.4)",
                         transform: "scale(1.05)",
                       }
                     : {
@@ -299,7 +299,7 @@ function ChildView({ balance, config, history, pendingRequests, appliedType, app
   const kidBtnColors: Record<string, { bg: string; border: string; text: string }> = {
     tutoring: { bg: "linear-gradient(135deg, #15803d, #166534)", border: "#15803d", text: "#fff" },
     homework: { bg: "linear-gradient(135deg, #1d4ed8, #1e40af)", border: "#1d4ed8", text: "#fff" },
-    other:    { bg: "linear-gradient(135deg, #fcd34d, #f59e0b)", border: "#92400e", text: "#3b1d05" },
+    other:    { bg: "linear-gradient(135deg, #fcd34d, #c09152)", border: "#92400e", text: "#3b1d05" },
   };
 
   return (
@@ -319,7 +319,7 @@ function ChildView({ balance, config, history, pendingRequests, appliedType, app
         className="relative rounded-3xl p-8 text-center overflow-hidden"
         style={{
           background: "linear-gradient(135deg, #fef3c7, #fde68a, #fcd34d)",
-          boxShadow: "0 8px 32px rgba(245,158,11,0.3)",
+          boxShadow: "0 8px 32px rgba(210,174,110,0.3)",
         }}
       >
         {/* 装饰星星 */}
@@ -331,7 +331,7 @@ function ChildView({ balance, config, history, pendingRequests, appliedType, app
           <div className="text-sm mb-2" style={{ color: "#92400e" }}>👑 我的积分</div>
           <div
             className="text-6xl font-mono font-bold tracking-tight"
-            style={{ color: "#92400e", textShadow: "0 2px 8px rgba(245,158,11,0.4)" }}
+            style={{ color: "#92400e", textShadow: "0 2px 8px rgba(210,174,110,0.4)" }}
           >
             {balance.balance}
           </div>
@@ -552,7 +552,7 @@ function AdminView({ balances, pendingRequests, balancesMap, onApprove, onSwitch
                   style={{ background: `linear-gradient(90deg, transparent, ${accent}40, transparent)` }}
                 />
                 <div className="flex justify-between items-center">
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex items-center gap-2">
                     <div
                       className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold"
                       style={{ background: `${accent}20`, color: accent }}
@@ -584,7 +584,7 @@ function AdminView({ balances, pendingRequests, balancesMap, onApprove, onSwitch
           ⏳ 待审批
           {pendingRequests.length > 0 && (
             <span
-              className="ml-2 text-xs px-2 py-0.5 rounded-full"
+              className="ml-2 text-xs px-2 py-1 rounded-full"
               style={{ background: "rgba(234,179,8,0.2)", color: "var(--hw)" }}
             >
               {pendingRequests.length}
@@ -602,13 +602,13 @@ function AdminView({ balances, pendingRequests, balancesMap, onApprove, onSwitch
               return (
                 <div
                   key={r.id}
-                  className="flex items-center justify-between p-3.5 rounded-xl"
+                  className="flex items-center justify-between p-4 rounded-xl"
                   style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.04)" }}
                 >
                   <div className="flex items-center gap-3">
                     <div
                       className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold"
-                      style={{ background: `${REQUEST_TYPE_COLORS[r.request_type] || "#8b5cf6"}20`, color: typeColor }}
+                      style={{ background: `${REQUEST_TYPE_COLORS[r.request_type] || "#7f76b5"}20`, color: typeColor }}
                     >
                       {typeName[0]}
                     </div>
@@ -624,15 +624,15 @@ function AdminView({ balances, pendingRequests, balancesMap, onApprove, onSwitch
                   <div className="flex gap-2">
                     <button
                       onClick={() => onApprove(r.id, "approve")}
-                      className="px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-all duration-200"
-                      style={{ background: "rgba(16,185,129,0.2)", border: "1px solid rgba(16,185,129,0.3)", color: "var(--ok)" }}
+                      className="px-3 py-2 rounded-xl text-xs font-medium cursor-pointer transition-all duration-200"
+                      style={{ background: "rgba(121,196,167,0.2)", border: "1px solid rgba(121,196,167,0.3)", color: "var(--ok)" }}
                     >
                       ✅ 同意
                     </button>
                     <button
                       onClick={() => onApprove(r.id, "reject")}
-                      className="px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-all duration-200"
-                      style={{ background: "rgba(239,68,68,0.2)", border: "1px solid rgba(239,68,68,0.3)", color: "var(--err)" }}
+                      className="px-3 py-2 rounded-xl text-xs font-medium cursor-pointer transition-all duration-200"
+                      style={{ background: "rgba(230,173,173,0.2)", border: "1px solid rgba(230,173,173,0.3)", color: "var(--err)" }}
                     >
                       ❌ 拒绝
                     </button>
@@ -700,10 +700,10 @@ function AdminPointsConfigEditor({ balances }: { balances: PointsBalance[] }) {
           <button
             key={k.user_id}
             onClick={() => setSelected(k.user_id)}
-            className="px-3 py-1.5 rounded-full text-sm font-medium cursor-pointer transition-all"
+            className="px-3 py-2 rounded-xl text-sm font-medium cursor-pointer transition-all"
             style={{
-              background: selected === k.user_id ? "rgba(99,102,241,0.2)" : "rgba(255,255,255,0.03)",
-              border: `1px solid ${selected === k.user_id ? "rgba(99,102,241,0.4)" : "rgba(255,255,255,0.06)"}`,
+              background: selected === k.user_id ? "rgba(179,175,220,0.2)" : "rgba(255,255,255,0.03)",
+              border: `1px solid ${selected === k.user_id ? "rgba(179,175,220,0.4)" : "rgba(255,255,255,0.06)"}`,
               color: selected === k.user_id ? "var(--purple)" : "var(--t2)",
             }}
           >
@@ -722,7 +722,7 @@ function AdminPointsConfigEditor({ balances }: { balances: PointsBalance[] }) {
                 max={999}
                 value={cfg[key]}
                 onChange={(e) => setCfg((p) => ({ ...p, [key]: Number(e.target.value) || 0 }))}
-                className="w-20 px-3 py-1.5 rounded-lg text-sm font-mono"
+                className="w-20 px-3 py-2 rounded-lg text-sm font-mono"
                 style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "var(--t1)" }}
               />
               <span className="text-xs" style={{ color: "var(--t3)" }}>分/次</span>
@@ -732,8 +732,8 @@ function AdminPointsConfigEditor({ balances }: { balances: PointsBalance[] }) {
             <button
               onClick={save}
               disabled={saving}
-              className="px-4 py-1.5 rounded-full text-sm font-medium cursor-pointer transition-all"
-              style={{ background: "rgba(99,102,241,0.2)", border: "1px solid rgba(99,102,241,0.4)", color: "var(--purple)" }}
+              className="px-4 py-2 rounded-xl text-sm font-medium cursor-pointer transition-all"
+              style={{ background: "rgba(179,175,220,0.2)", border: "1px solid rgba(179,175,220,0.4)", color: "var(--purple)" }}
             >
               {saving ? "保存中..." : "保存配置"}
             </button>
@@ -862,7 +862,7 @@ function AdminAdjustPanel({ balances }: { balances: PointsBalance[] }) {
         <div className="flex flex-col gap-1">
           <label className="text-xs" style={{ color: "var(--t3)" }}>用户</label>
           <select
-            className="px-3 py-1.5 rounded-lg text-sm"
+            className="px-3 py-2 rounded-lg text-sm"
             style={glassInput}
             value={userId}
             onChange={(e) => setUserId(Number(e.target.value))}
@@ -877,7 +877,7 @@ function AdminAdjustPanel({ balances }: { balances: PointsBalance[] }) {
           <label className="text-xs" style={{ color: "var(--t3)" }}>积分（正加负减）</label>
           <input
             type="number"
-            className="w-28 px-3 py-1.5 rounded-lg text-sm"
+            className="w-28 px-3 py-2 rounded-lg text-sm"
             style={glassInput}
             placeholder="+10 / -5"
             value={points}
@@ -887,7 +887,7 @@ function AdminAdjustPanel({ balances }: { balances: PointsBalance[] }) {
         <div className="flex flex-col gap-1">
           <label className="text-xs" style={{ color: "var(--t3)" }}>备注</label>
           <input
-            className="w-40 px-3 py-1.5 rounded-lg text-sm"
+            className="w-40 px-3 py-2 rounded-lg text-sm"
             style={glassInput}
             placeholder="可选"
             value={desc}
@@ -897,7 +897,7 @@ function AdminAdjustPanel({ balances }: { balances: PointsBalance[] }) {
         <button
           onClick={handleSubmit}
           disabled={saving || !userId || !points}
-          className="px-4 py-1.5 rounded-lg text-sm font-medium cursor-pointer transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
+          className="px-4 py-2 rounded-lg text-sm font-medium cursor-pointer transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
           style={{ background: "var(--acc-g2)", border: "1px solid var(--acc-g)", color: "var(--acc)" }}
         >
           {saving ? "处理中..." : "确认"}

@@ -13,7 +13,7 @@ interface TabletInfo {
 }
 
 const glassInput =
-  "w-full rounded-xl px-3 py-1.5 text-sm outline-none transition-all duration-200";
+  "w-full rounded-xl px-3 py-2 text-sm outline-none transition-all duration-200";
 
 function GroupHeader({ n, title, desc }: { n: string; title: string; desc: string }) {
   return (
@@ -107,9 +107,9 @@ function GameIpManager() {
         <div className="flex flex-wrap gap-2 mb-2">
           {domains.map(d => (
             <span key={d} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full"
-              style={{ background: "rgba(139,92,246,0.15)", border: "1px solid rgba(139,92,246,0.3)", color: "var(--purple)" }}>
+              style={{ background: "rgba(179,175,220,0.15)", border: "1px solid rgba(179,175,220,0.3)", color: "var(--purple)" }}>
               {d}
-              <button onClick={() => handleRemoveDomain(d)} aria-label={`删除域名 ${d}`} className="ml-1 cursor-pointer hover:opacity-70 px-1.5 py-0.5 rounded">×</button>
+              <button onClick={() => handleRemoveDomain(d)} aria-label={`删除域名 ${d}`} className="ml-1 cursor-pointer hover:opacity-70 px-2 py-1 rounded">×</button>
             </span>
           ))}
         </div>
@@ -120,7 +120,7 @@ function GameIpManager() {
             style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)", color: "var(--t1)" }}
             onKeyDown={e => e.key === "Enter" && handleAddDomain()} />
           <button onClick={handleAddDomain}
-            className="text-xs px-3 py-1 rounded-full cursor-pointer"
+            className="text-xs px-3 py-1 rounded-lg cursor-pointer"
             style={{ background: "var(--acc-g2)", border: "1px solid var(--acc-g)", color: "var(--acc)" }}>
             + 域名
           </button>
@@ -130,16 +130,16 @@ function GameIpManager() {
       {/* 手动添加的 IP */}
       <div className="mb-4">
         <label className="text-xs block mb-2" style={{ color: "var(--t3)" }}>手动添加的 IP/CIDR</label>
-        <div className="space-y-1.5 mb-2">
+        <div className="space-y-2 mb-2">
           {manualIps.map(ip => (
-            <div key={ip.addr} className="flex items-center justify-between text-xs px-3 py-1.5 rounded-lg"
+            <div key={ip.addr} className="flex items-center justify-between text-xs px-3 py-2 rounded-lg"
               style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
               <div className="flex items-center gap-2">
                 <span className="font-mono" style={{ color: "var(--t1)" }}>{ip.addr}</span>
                 {ip.label && <span style={{ color: "var(--t3)" }}>({ip.label})</span>}
               </div>
               <button onClick={() => handleRemoveIp(ip.addr)}
-                className="cursor-pointer transition-colors" style={{ color: "rgba(248,113,113,0.9)" }}>删除</button>
+                className="cursor-pointer transition-colors" style={{ color: "rgba(230,173,173,0.9)" }}>删除</button>
             </div>
           ))}
           {manualIps.length === 0 && (
@@ -157,7 +157,7 @@ function GameIpManager() {
             className={`w-28 ${glassInput}`}
             style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)", color: "var(--t1)" }} />
           <button onClick={handleAddIp}
-            className="text-xs px-3 py-1 rounded-full cursor-pointer"
+            className="text-xs px-3 py-1 rounded-lg cursor-pointer"
             style={{ background: "var(--acc-g2)", border: "1px solid var(--acc-g)", color: "var(--acc)" }}>
             + IP
           </button>
@@ -174,8 +174,8 @@ function GameIpManager() {
             </label>
             <button
               onClick={() => setAutoExpanded(v => !v)}
-              className="text-xs px-2.5 py-1 rounded-full cursor-pointer"
-              style={{ background: "rgba(16,185,129,0.12)", border: "1px solid rgba(16,185,129,0.25)", color: "var(--ok)" }}
+              className="text-xs px-2 py-1 rounded-lg cursor-pointer"
+              style={{ background: "rgba(121,196,167,0.12)", border: "1px solid rgba(121,196,167,0.25)", color: "var(--ok)" }}
             >
               {autoExpanded ? "收起" : `展开全部 ${autoIps.length} 条`}
             </button>
@@ -184,19 +184,19 @@ function GameIpManager() {
             value={ipQuery}
             onChange={e => setIpQuery(e.target.value)}
             placeholder="搜索 IP 或标签…"
-            className="w-full mb-2 px-3 py-1.5 rounded-lg text-xs outline-none"
+            className="w-full mb-2 px-3 py-2 rounded-lg text-xs outline-none"
             style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", color: "var(--t1)" }}
           />
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             {visibleAuto.map(ip => (
-              <div key={ip.addr} className="flex items-center justify-between text-xs px-3 py-1.5 rounded-lg"
-                style={{ background: "rgba(16,185,129,0.05)", border: "1px solid rgba(16,185,129,0.1)" }}>
+              <div key={ip.addr} className="flex items-center justify-between text-xs px-3 py-2 rounded-lg"
+                style={{ background: "rgba(121,196,167,0.05)", border: "1px solid rgba(121,196,167,0.1)" }}>
                 <div className="flex items-center gap-2">
                   <span className="font-mono" style={{ color: "var(--t1)" }}>{ip.addr}</span>
                   {ip.first_seen && <span style={{ color: "var(--t3)" }}>{ip.first_seen}</span>}
                 </div>
                 <button onClick={() => handleRemoveIp(ip.addr)}
-                  className="cursor-pointer transition-colors" style={{ color: "rgba(248,113,113,0.9)" }}>删除</button>
+                  className="cursor-pointer transition-colors" style={{ color: "rgba(230,173,173,0.9)" }}>删除</button>
               </div>
             ))}
             {visibleAuto.length === 0 && (
@@ -345,7 +345,7 @@ export default function SettingsPage() {
           <h3 className="text-[15px] font-semibold" style={{ color: "var(--t1)" }}>📱 设备管理</h3>
           <button
             onClick={addTablet}
-            className="text-xs px-3 py-1 rounded-full cursor-pointer transition-all duration-200"
+            className="text-xs px-3 py-1 rounded-lg cursor-pointer transition-all duration-200"
             style={{ background: "var(--acc-g2)", border: "1px solid var(--acc-g)", color: "var(--acc)" }}
           >
             + 添加设备
@@ -359,7 +359,7 @@ export default function SettingsPage() {
                 <button
                   onClick={() => removeTablet(mac)}
                   className="text-xs cursor-pointer transition-colors"
-                  style={{ color: "rgba(248,113,113,0.9)" }}
+                  style={{ color: "rgba(230,173,173,0.9)" }}
                 >
                   删除
                 </button>
@@ -438,10 +438,10 @@ export default function SettingsPage() {
         <div className="flex gap-2">
           <button
             onClick={() => handleVacation(false)}
-            className="flex-1 px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 border cursor-pointer"
+            className="flex-1 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 border cursor-pointer"
             style={
               settings.VACATION_MODE !== "true"
-                ? { background: "rgba(59,130,246,0.2)", borderColor: "rgba(59,130,246,0.3)", color: "var(--ip)" }
+                ? { background: "rgba(143,188,214,0.2)", borderColor: "rgba(143,188,214,0.3)", color: "var(--ip)" }
                 : { background: "rgba(255,255,255,0.03)", borderColor: "rgba(255,255,255,0.06)", color: "var(--t3)" }
             }
           >
@@ -449,10 +449,10 @@ export default function SettingsPage() {
           </button>
           <button
             onClick={() => handleVacation(true)}
-            className="flex-1 px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 border cursor-pointer"
+            className="flex-1 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 border cursor-pointer"
             style={
               settings.VACATION_MODE === "true"
-                ? { background: "rgba(16,185,129,0.2)", borderColor: "rgba(16,185,129,0.3)", color: "var(--ok)" }
+                ? { background: "rgba(121,196,167,0.2)", borderColor: "rgba(121,196,167,0.3)", color: "var(--ok)" }
                 : { background: "rgba(255,255,255,0.03)", borderColor: "rgba(255,255,255,0.06)", color: "var(--t3)" }
             }
           >
@@ -514,10 +514,10 @@ export default function SettingsPage() {
         <button
           onClick={handleSave}
           disabled={saving}
-          className="px-6 py-2 rounded-full font-semibold text-sm transition-all duration-200 cursor-pointer disabled:opacity-50"
+          className="px-6 py-2 rounded-xl font-semibold text-sm transition-all duration-200 cursor-pointer disabled:opacity-50"
           style={{
-            background: "linear-gradient(135deg, #8b5cf6, #6366f1)",
-            boxShadow: "0 4px 15px rgba(99,102,241,0.3)",
+            background: "linear-gradient(135deg, #7f76b5, #6a6cb3)",
+            boxShadow: "0 4px 15px rgba(179,175,220,0.3)",
           }}
         >
           {saving ? "保存中..." : "💾 保存设置"}

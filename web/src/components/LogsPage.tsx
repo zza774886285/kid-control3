@@ -192,7 +192,7 @@ export default function LogsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold" style={{ color: "var(--t1)" }}>活动日志</h1>
-          <p className="text-xs mt-0.5" style={{ color: "var(--t3)" }}>
+          <p className="text-xs mt-1" style={{ color: "var(--t3)" }}>
             每 10 分钟一段，看这台设备在干什么；下面还有管控事件记录
           </p>
         </div>
@@ -202,12 +202,12 @@ export default function LogsPage() {
             value={date}
             max={today()}
             onChange={(e) => setDate(e.target.value)}
-            className="rounded-xl px-3 py-1.5 text-sm outline-none"
+            className="rounded-xl px-3 py-2 text-sm outline-none"
             style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)", color: "var(--t1)" }}
           />
           <button
             onClick={load}
-            className="px-3 py-1.5 rounded-full text-xs cursor-pointer"
+            className="px-3 py-2 rounded-xl text-xs cursor-pointer"
             style={{ background: "var(--acc-g2)", border: "1px solid var(--acc-g)", color: "var(--acc)" }}
           >
             刷新
@@ -223,7 +223,7 @@ export default function LogsPage() {
             <button
               key={d.mac}
               onClick={() => setMac(d.mac)}
-              className="px-4 py-1.5 rounded-full text-sm cursor-pointer transition-all"
+              className="px-4 py-2 rounded-full text-sm cursor-pointer transition-all"
               style={
                 active
                   ? { background: "var(--acc-g2)", border: "1px solid var(--acc-g)", color: "var(--acc)" }
@@ -237,7 +237,7 @@ export default function LogsPage() {
       </div>
 
       {error && (
-        <div className="rounded-xl px-4 py-3 text-sm" style={{ background: "rgba(239,68,68,0.1)", color: "var(--err)" }}>
+        <div className="rounded-xl px-4 py-3 text-sm" style={{ background: "rgba(230,173,173,0.1)", color: "var(--err)" }}>
           {error}
         </div>
       )}
@@ -341,7 +341,7 @@ export default function LogsPage() {
                     return (
                       <span
                         key={a.id}
-                        className="text-xs px-2.5 py-0.5 rounded-full"
+                        className="text-xs px-2 py-1 rounded-full"
                         title={`${a.id}｜${a.minutes} 分钟 / ${a.mb} MB`}
                         style={{
                           color: a.monitored ? color : "var(--t2)",
@@ -371,7 +371,7 @@ export default function LogsPage() {
             这一天没有断网/恢复/调时间等操作
           </div>
         ) : (
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             {events.map((e, i) => {
               const meta = EVENT_META[e.kind] || { icon: "•", text: e.kind, color: "var(--t3)" };
               return (

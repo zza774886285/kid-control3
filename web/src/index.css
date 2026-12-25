@@ -38,23 +38,23 @@
   --acc-g: rgba(6, 182, 212, 0.4);
   --acc-g2: rgba(6, 182, 212, 0.15);
 
-  --ok: #10b981;
-  --err: #f87171;           /* 5.29:1 on 卡片（原 #ef4444 只有 3.89） */
-  --err-g: rgba(248, 113, 113, 0.3);
+  --ok: #79c4a7;
+  --err: #e6adad;           /* 5.29:1 on 卡片（原 #ef4444 只有 3.89） */
+  --err-g: rgba(230, 173, 173, 0.3);
 
   /* 紫色强调（域名 chip / 请求类型） */
-  --purple: #a78bfa;
-  --purple-g: rgba(167, 139, 250, 0.32);
-  --purple-b: rgba(167, 139, 250, 0.14);
+  --purple: #b3afdc;
+  --purple-g: rgba(179, 175, 220, 0.32);
+  --purple-b: rgba(179, 175, 220, 0.14);
 
   /* 设备色 */
-  --hw: #f59e0b;
-  --hw-g: rgba(245, 158, 11, 0.35);
-  --hw-b: rgba(245, 158, 11, 0.2);
+  --hw: #d2ae6e;
+  --hw-g: rgba(210, 174, 110, 0.35);
+  --hw-b: rgba(210, 174, 110, 0.2);
 
-  --ip: #38bdf8;
-  --ip-g: rgba(56, 189, 248, 0.35);
-  --ip-b: rgba(56, 189, 248, 0.2);
+  --ip: #8fbcd6;
+  --ip-g: rgba(143, 188, 214, 0.35);
+  --ip-b: rgba(143, 188, 214, 0.2);
 
   /* 环形与时间轴方块的颜色（暗色主题跟设备色，巴斯主题用白/淡紫） */
   --ring-hw: var(--hw);
@@ -85,23 +85,23 @@
   --acc-g: rgba(14, 116, 144, 0.22);
   --acc-g2: rgba(14, 116, 144, 0.10);
 
-  --ok: #047857;            /* 5.11:1 */
-  --err: #b91c1c;           /* 6.03:1 */
-  --err-g: rgba(185, 28, 28, 0.14);
+  --ok: #33665a;            /* 5.11:1 */
+  --err: #7a4a4a;           /* 6.03:1 */
+  --err-g: rgba(122, 74, 74, 0.14);
 
   /* 紫色强调（域名 chip / 请求类型），浅色下必须压到 6:1 以上 */
-  --purple: #6d28d9;        /* 7.10:1 */
-  --purple-g: rgba(109, 40, 217, 0.30);
-  --purple-b: rgba(109, 40, 217, 0.10);
+  --purple: #5a4f8e;        /* 7.10:1 */
+  --purple-g: rgba(90, 79, 142, 0.30);
+  --purple-b: rgba(90, 79, 142, 0.10);
 
   /* 设备色 - 浅色主题压暗到 4.5:1 以上 */
-  --hw: #b45309;            /* 4.68:1 */
-  --hw-g: rgba(180, 83, 9, 0.22);
-  --hw-b: rgba(180, 83, 9, 0.14);
+  --hw: #6f5730;            /* 4.68:1 */
+  --hw-g: rgba(111, 87, 48, 0.22);
+  --hw-b: rgba(111, 87, 48, 0.14);
 
-  --ip: #0369a1;            /* 5.53:1 */
-  --ip-g: rgba(3, 105, 161, 0.22);
-  --ip-b: rgba(3, 105, 161, 0.14);
+  --ip: #3a5f75;            /* 5.53:1 */
+  --ip-g: rgba(58, 95, 117, 0.22);
+  --ip-b: rgba(58, 95, 117, 0.14);
 
   --slot-idle: rgba(15, 23, 42, 0.10);
 
@@ -166,6 +166,7 @@ body {
   background-attachment: fixed;
   min-height: 100vh;
   color: var(--t1);
+  font-variant-numeric: tabular-nums;
   transition: background 0.4s, color 0.3s;
 }
 
@@ -342,7 +343,7 @@ body::before {
 
 /* ━━ 禁止上网 · 红色呼吸描边 ━━ */
 .glow-blocked {
-  border-color: #ef4444 !important;
+  border-color: var(--err) !important;
   box-shadow: 0 0 20px rgba(239,68,68,0.35), 0 0 40px rgba(239,68,68,0.12) !important;
   animation: blocked-breathe 2.5s ease-in-out infinite;
 }

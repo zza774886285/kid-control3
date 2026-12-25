@@ -25,7 +25,7 @@ export default function Layout() {
 
   const backendBadge = backend ? (
     <span
-      className="text-[11px] px-1.5 py-0.5 rounded-md font-medium"
+      className="text-[11px] px-2 py-1 rounded-md font-medium"
       style={{
         background: "var(--acc-g2)",
         border: "1px solid var(--acc-g)",
@@ -86,7 +86,7 @@ export default function Layout() {
           className="px-4 py-4 shrink-0 flex items-center justify-between"
           style={{ borderTop: "1px solid var(--glass-b)" }}
         >
-          <div className="flex items-center gap-1.5 text-xs" style={{ color: "var(--t3)" }}>
+          <div className="flex items-center gap-2 text-xs" style={{ color: "var(--t3)" }}>
             <span
               className="w-1.5 h-1.5 rounded-full"
               style={{ background: "var(--ok)", animation: "pulse-glow 2s ease-in-out infinite" }}
@@ -125,7 +125,7 @@ export default function Layout() {
                   key={item.path}
                   to={item.path}
                   aria-current={active ? "page" : undefined}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all duration-200 shrink-0"
+                  className="flex items-center gap-2 px-3 py-2 rounded-full text-sm font-medium transition-all duration-200 shrink-0"
                   style={
                     active
                       ? { background: "var(--acc-g2)", color: "var(--acc)" }

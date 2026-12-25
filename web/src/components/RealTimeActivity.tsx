@@ -9,17 +9,17 @@ interface Props {
 const ACTIVITY_MAP: Record<string, { label: string; icon: string; color: string }> = {
   // 具体应用
   xiaohongshu:       { label: "小红书",   icon: "📕", color: "#ff2442" },
-  game_egg:          { label: "蛋仔派对", icon: "🥚", color: "#f59e0b" },
-  game_preternatural:{ label: "超自然",   icon: "👻", color: "#8b5cf6" },
-  tencent_video:     { label: "腾讯视频", icon: "🎬", color: "#3b82f6" },
-  hongguo:           { label: "红果短剧", icon: "🍊", color: "#f97316" },
+  game_egg:          { label: "蛋仔派对", icon: "🥚", color: "#c09152" },
+  game_preternatural:{ label: "超自然",   icon: "👻", color: "#7f76b5" },
+  tencent_video:     { label: "腾讯视频", icon: "🎬", color: "#5f86b8" },
+  hongguo:           { label: "红果短剧", icon: "🍊", color: "#c08055" },
   douyin:            { label: "抖音",     icon: "🎵", color: "#111" },
   bilibili:          { label: "B站",      icon: "📺", color: "#00aeec" },
   weixin:            { label: "微信",     icon: "💬", color: "#07c160" },
   qq:                { label: "QQ",       icon: "🐧", color: "#12b7f5" },
   // 通用分类
-  game:              { label: "游戏",     icon: "🎮", color: "#a855f7" },
-  video:             { label: "视频",     icon: "🎬", color: "#3b82f6" },
+  game:              { label: "游戏",     icon: "🎮", color: "#8f76b5" },
+  video:             { label: "视频",     icon: "🎬", color: "#5f86b8" },
   other:             { label: "其他",     icon: "📱", color: "#94a3b8" },
   // 空闲
   idle:              { label: "空闲",     icon: "😴", color: "#64748b" },
@@ -144,7 +144,7 @@ export default function RealTimeActivity({ windows, devices }: Props) {
                     {dev.name}
                   </span>
                   <span
-                    className="text-xs px-1.5 py-0.5 rounded-full font-medium"
+                    className="text-xs px-2 py-1 rounded-full font-medium"
                     style={
                       dev.isActive
                         ? { background: `${devColor}20`, color: devColor }
@@ -155,7 +155,7 @@ export default function RealTimeActivity({ windows, devices }: Props) {
                   </span>
                 </div>
                 {dev.isActive && (
-                  <div className="text-xs mt-0.5 truncate" style={{ color: "var(--t3)" }}>
+                  <div className="text-xs mt-1 truncate" style={{ color: "var(--t3)" }}>
                     正在使用 {dev.activity.label}...
                   </div>
                 )}

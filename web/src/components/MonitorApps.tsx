@@ -30,7 +30,7 @@ function AppRow({
             <span className="text-[11px] font-mono" style={{ color: "var(--t3)" }}>{app.id}</span>
           )}
         </div>
-        <div className="text-[11px] mt-0.5" style={{ color: "var(--t3)" }}>
+        <div className="text-[11px] mt-1" style={{ color: "var(--t3)" }}>
           今日 {app.minutes} 分钟 · {app.mb} MB
         </div>
       </div>
@@ -105,7 +105,7 @@ export default function MonitorApps() {
         关掉的 App 不计入时长、也不进时间线。改完最多 1 分钟生效，当天已记的分钟数会按新口径重算。
       </p>
       {msg && (
-        <div className="text-xs mb-2 px-3 py-1.5 rounded-lg" style={{ background: "rgba(59,130,246,0.12)", color: "var(--ip)" }}>
+        <div className="text-xs mb-2 px-3 py-2 rounded-lg" style={{ background: "rgba(143,188,214,0.12)", color: "var(--ip)" }}>
           {msg}
         </div>
       )}
@@ -119,11 +119,11 @@ export default function MonitorApps() {
             if (list.length === 0) return null;
             return (
               <div key={g.key}>
-                <div className="flex items-baseline gap-2 mb-1.5">
+                <div className="flex items-baseline gap-2 mb-2">
                   <span className="text-xs font-medium" style={{ color: "var(--t2)" }}>{g.title}</span>
                   <span className="text-[11px]" style={{ color: "var(--t3)" }}>{g.hint}</span>
                 </div>
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   {list.map((a) => (
                     <AppRow key={a.id} app={a} busy={busyId === a.id} onToggle={handleToggle} />
                   ))}
@@ -137,7 +137,7 @@ export default function MonitorApps() {
               <summary className="text-xs cursor-pointer" style={{ color: "var(--t3)" }}>
                 今天发现的其它 App（{extras.length} 个，点开可加入监控）
               </summary>
-              <div className="space-y-1.5 mt-2">
+              <div className="space-y-2 mt-2">
                 {extras.map((a) => (
                   <AppRow key={a.id} app={a} busy={busyId === a.id} onToggle={handleToggle} />
                 ))}

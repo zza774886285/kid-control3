@@ -164,7 +164,7 @@ export default function Dashboard() {
           <h1 className="text-xl font-bold" style={{ color: "var(--t1)" }}>
             管控仪表盘
           </h1>
-          <p className="text-sm mt-0.5" style={{ color: "var(--t3)" }}>
+          <p className="text-sm mt-1" style={{ color: "var(--t3)" }}>
             {now.getFullYear()}年{now.getMonth() + 1}月{now.getDate()}日 ·{" "}
             {HHMM}
           </p>
@@ -247,9 +247,9 @@ export default function Dashboard() {
 
           // 状态徽标
           const statusBadge = isBlocked
-            ? { text: "🚫 已禁止上网", color: "var(--err)", bg: "rgba(239,68,68,0.12)" }
+            ? { text: "🚫 已禁止上网", color: "var(--err)", bg: "rgba(230,173,173,0.12)" }
             : isPaused
-              ? { text: "👤 大人模式", color: "var(--hw)", bg: "rgba(245,158,11,0.12)" }
+              ? { text: "👤 大人模式", color: "var(--hw)", bg: "rgba(210,174,110,0.12)" }
               : null;
 
           return (
@@ -297,7 +297,7 @@ export default function Dashboard() {
                   <div className="flex flex-col items-center gap-1 shrink-0">
                     <div
                       className="relative w-[76px] h-[76px] grid place-items-center"
-                      style={{ filter: over ? "drop-shadow(0 0 10px rgba(239,68,68,0.35))" : `drop-shadow(0 0 10px ${dc.g})` }}
+                      style={{ filter: over ? "drop-shadow(0 0 10px rgba(230,173,173,0.35))" : `drop-shadow(0 0 10px ${dc.g})` }}
                     >
                       <UsageRing
                         ratio={limitMin && limitMin > 0 ? usageMin / limitMin : 0}
@@ -320,7 +320,7 @@ export default function Dashboard() {
                 {/* 状态徽标 */}
                 {statusBadge && (
                   <div
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium mb-3"
+                    className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium mb-3"
                     style={{
                       color: statusBadge.color,
                       background: statusBadge.bg,
@@ -334,7 +334,7 @@ export default function Dashboard() {
                 {/* 进度条 */}
                 <div className="mb-4">
                   <div
-                    className="flex items-center justify-between text-xs mb-1.5"
+                    className="flex items-center justify-between text-xs mb-2"
                     style={{ color: "var(--t3)" }}
                   >
                     <span>已用 {usageMin}min</span>
@@ -370,7 +370,7 @@ export default function Dashboard() {
                       try { await kidAdjust(dev.mac, 1800); } catch (e) { console.error(e); }
                       setTimeout(load, 500);
                     }}
-                    className="px-3 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer"
+                    className="px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer"
                     style={{
                       background: "rgba(34,197,94,0.12)",
                       border: "1px solid rgba(34,197,94,0.3)",
@@ -384,10 +384,10 @@ export default function Dashboard() {
                       try { await kidAdjust(dev.mac, -1800); } catch (e) { console.error(e); }
                       setTimeout(load, 500);
                     }}
-                    className="px-3 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer"
+                    className="px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer"
                     style={{
-                      background: "rgba(239,68,68,0.12)",
-                      border: "1px solid rgba(239,68,68,0.3)",
+                      background: "rgba(230,173,173,0.12)",
+                      border: "1px solid rgba(230,173,173,0.3)",
                       color: "var(--err)",
                     }}
                   >
@@ -400,7 +400,7 @@ export default function Dashboard() {
                     placeholder="分钟"
                     value={remainingInputs[dev.mac] ?? ""}
                     onChange={(e) => setRemainingInputs((prev) => ({ ...prev, [dev.mac]: e.target.value }))}
-                    className="w-16 px-2 py-1.5 rounded-full text-xs text-center outline-none transition-all"
+                    className="w-16 px-2 py-2 rounded-lg text-xs text-center outline-none transition-all"
                     style={{
                       background: "rgba(255,255,255,0.04)",
                       border: "1px solid rgba(255,255,255,0.1)",
@@ -418,7 +418,7 @@ export default function Dashboard() {
                         setTimeout(load, 500);
                       } catch (e) { console.error(e); }
                     }}
-                    className="px-3 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer"
+                    className="px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer"
                     style={{
                       background: "var(--acc-g2)",
                       border: "1px solid var(--acc-g)",
@@ -433,10 +433,10 @@ export default function Dashboard() {
                       try { await pauseDevice(dev.mac, !paused); } catch (e) { console.error(e); }
                       setTimeout(load, 500);
                     }}
-                    className="px-3 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer"
+                    className="px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer"
                     style={{
-                      background: "rgba(245,158,11,0.12)",
-                      border: "1px solid rgba(245,158,11,0.3)",
+                      background: "rgba(210,174,110,0.12)",
+                      border: "1px solid rgba(210,174,110,0.3)",
                       color: "var(--hw)",
                     }}
                   >
@@ -456,7 +456,7 @@ export default function Dashboard() {
                         try { await switchDevice(dev.mac, true); } catch (e) { console.error(e); }
                         setTimeout(load, 500);
                       }}
-                      className="px-3 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer"
+                      className="px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer"
                       style={{
                         background: "rgba(34,197,94,0.12)",
                         border: "1px solid rgba(34,197,94,0.3)",
@@ -524,7 +524,7 @@ export default function Dashboard() {
                   <span className="text-[11px] w-8 text-right" style={{ color: "var(--t3)" }}>
                     -20m
                   </span>
-                  <div className="flex gap-0.5 flex-1">
+                  <div className="flex gap-1 flex-1">
                     {slots.map((slot, i) => {
                       const isActive = slot.status === "ACTIVE";
                       const isNoData = slot.status === "NODATA";
