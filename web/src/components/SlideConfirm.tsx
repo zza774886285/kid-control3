@@ -1,35 +1,52 @@
 import { useRef, useState } from "react";
 
 /** lucian #462「Slide to confirm」：拖圆柄到尽头才触发，半途松手回弹 */
+type Phase = "idle" | "busy" | "done" | "error";
+
 export default function SlideConfirm({
   label,
   onConfirm,
   disabled,
+  busyLabel = "处理中…",
 }: {
   label: string;
   onConfirm: () => void | Promise<void>;
   disabled?: boolean;
+  busyLabel?: string;
 }) {
   const track = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; base: number } | null>(null);
   const [x, setX] = useState(0);
-  const [done, setDone] = useState(false);
+  const [phase, setPhase] = useState<Phase>("idle");
   const KNOB = 34;
   const max = () => Math.max(0, (track.current?.offsetWidth ?? 180) - KNOB - 6);
+  const locked = !!disabled || phase !== "idle";
+
+  function reset(delay: number) {
+    window.setTimeout(() => {
+      setPhase("idle");
+      setX(0);
+    }, delay);
+  }
 
   function finish() {
-    setDone(true);
+    if (locked) return;
+    setPhase("busy");
     setX(max());
-    Promise.resolve(onConfirm()).finally(() => {
-      window.setTimeout(() => {
-        setDone(false);
-        setX(0);
-      }, 900);
-    });
+    Promise.resolve()
+      .then(() => onConfirm())
+      .then(() => {
+        setPhase("done");
+        reset(900);
+      })
+      .catch(() => {
+        setPhase("error");
+        reset(1400);
+      });
   }
 
   function down(e: React.PointerEvent) {
-    if (disabled || done || e.button !== 0) return;
+    if (locked || e.button !== 0) return;
     drag.current = { x: e.clientX, base: x };
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
   }
@@ -45,19 +62,24 @@ export default function SlideConfirm({
     else setX(0);
   }
 
+  const text =
+    phase === "done" ? "已禁止上网" : phase === "busy" ? busyLabel : phase === "error" ? "操作失败，请重试" : label;
+
   return (
     <div
       ref={track}
-      className={`kc-slide ${done ? "is-done" : ""} ${disabled ? "opacity-40" : ""}`}
+      className={`kc-slide${phase === "idle" ? "" : ` is-${phase}`}${disabled ? " is-disabled" : ""}`}
       style={{ ["--kx" as string]: `${x}px` }}
+      aria-busy={phase === "busy" || undefined}
     >
       <i className="kc-slide-fill" />
-      <span className="kc-slide-lb">{done ? "已禁止上网" : label}</span>
+      <span className="kc-slide-lb" aria-live="polite">{text}</span>
       <div
         className="kc-slide-th"
         role="slider"
-        tabIndex={0}
+        tabIndex={disabled ? -1 : 0}
         aria-label={label}
+        aria-disabled={disabled || locked}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round((x / (max() || 1)) * 100)}
@@ -66,7 +88,7 @@ export default function SlideConfirm({
         onPointerUp={up}
         onPointerCancel={up}
         onKeyDown={(e) => {
-          if (disabled || done) return;
+          if (locked) return;
           if (e.key === "Enter" || e.key === "End") {
             e.preventDefault();
             finish();

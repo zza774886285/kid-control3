@@ -103,15 +103,18 @@ export default function Dashboard() {
   const [focusMac, setFocusMac] = useState<string | null>(null);
 
   /** 统一的操作封装：成功/失败都弹 toast（之前失败只写 console，界面没反应） */
-  const run = async (fn: () => Promise<unknown>, okMsg: string) => {
+  const run = async (fn: () => Promise<unknown>, okMsg: string): Promise<boolean> => {
+    let ok = false;
     try {
       await fn();
       toast(okMsg, "ok");
+      ok = true;
     } catch (e) {
       console.error(e);
       toast("操作失败，请重试", "err");
     }
     setTimeout(load, 500);
+    return ok;
   };
 
   // 主数据加载
@@ -203,6 +206,9 @@ export default function Dashboard() {
       </div>
     );
 
+  const hasAnyActivity = recentActivity.some((r) =>
+    (r.minutes || []).some((m) => m.status && m.status !== "NODATA"),
+  );
   const now = new Date();
   const HHMM = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 
@@ -416,7 +422,7 @@ export default function Dashboard() {
                         value={remainMin ?? "--"}
                       />
                     </div>
-                    <div className="text-[11px] leading-none" style={{ color: "var(--t3)" }}>
+                    <div className="text-[12px] leading-none" style={{ color: "var(--t3)" }}>
                       剩余分钟
                     </div>
                   </div>
@@ -598,7 +604,10 @@ export default function Dashboard() {
                   {data?.config?.[`SWITCH_${dev.mac.toUpperCase()}`] !== "false" ? (
                     <SlideConfirm
                       label="滑动禁止上网"
-                      onConfirm={() => run(() => switchDevice(dev.mac, false), `${dev.name} 已禁止上网`)}
+                      onConfirm={async () => {
+                        const ok = await run(() => switchDevice(dev.mac, false), `${dev.name} 已禁止上网`);
+                        if (!ok) throw new Error("switch failed");
+                      }}
                     />
                   ) : (
                     <button
@@ -632,25 +641,47 @@ export default function Dashboard() {
 
       {/* 最近20分钟活动 */}
       <div className="rounded-2xl p-5 glass">
-        <h3
-          className="text-[15px] font-semibold mb-3 tracking-wide uppercase"
-          style={{ color: "var(--t1)" }}
-        >
-          最近20分钟活动
-        </h3>
+        <div className="flex items-center justify-between mb-3">
+          <h3
+            className="text-[15px] font-semibold tracking-wide uppercase"
+            style={{ color: "var(--t1)" }}
+          >
+            最近20分钟活动
+          </h3>
+          <div className="flex items-center gap-3 text-[11px]" style={{ color: "var(--t3)" }}>
+            <span className="inline-flex items-center gap-1.5">
+              <i
+                className="w-2.5 h-2.5 rounded-[3px] inline-block"
+                style={{ background: "linear-gradient(90deg, var(--slot-hw), var(--slot-ip))" }}
+              />
+              活跃
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <i className="w-2.5 h-2.5 rounded-[3px] inline-block" style={{ background: "var(--slot-idle)" }} />
+              空闲
+            </span>
+          </div>
+        </div>
+        {!hasAnyActivity ? (
+          <div className="text-xs py-5 text-center" style={{ color: "var(--t3)" }}>
+            暂无活动记录
+          </div>
+        ) : (
         <div className="space-y-4">
           {sortedDevices.map((dev) => {
             const dc = deviceColor(dev.mac, dev.name);
             const devActivity = recentActivity.find((r) => r.mac === dev.mac);
             const minutes = devActivity?.minutes || [];
 
-            // 生成20个时间槽（当前分钟往前推19分钟）
-            const slots: { time: string; status: string; type: string }[] = [];
+            // 生成20个时间槽（当前分钟往前推19分钟），每个带结束时间用于 hover 提示
+            const slots: { time: string; endTime: string; status: string; type: string }[] = [];
             for (let i = 19; i >= 0; i--) {
               const d = new Date(now.getTime() - i * 60000);
               const time = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+              const e = new Date(d.getTime() + 60000);
+              const endTime = `${String(e.getHours()).padStart(2, "0")}:${String(e.getMinutes()).padStart(2, "0")}`;
               const found = minutes.find((m) => m.time === time);
-              slots.push(found || { time, status: "NODATA", type: "none" });
+              slots.push({ ...(found || { time, status: "NODATA", type: "none" }), time, endTime });
             }
 
             const activeCount = slots.filter((s) => s.status === "ACTIVE").length;
@@ -662,16 +693,13 @@ export default function Dashboard() {
                   <span className="text-sm font-medium" style={{ color: "var(--t1)" }}>
                     {dev.name}
                   </span>
-                  <span className="text-xs" style={{ color: "var(--t3)" }}>
+                  <span className="text-xs font-mono" style={{ color: "var(--t3)" }}>
                     {activeCount}/20min 活跃
                   </span>
                 </div>
                 {/* 时间轴 */}
-                <div className="flex items-center gap-1">
-                  <span className="text-[11px] w-8 text-right" style={{ color: "var(--t3)" }}>
-                    -20m
-                  </span>
-                  <div className="flex gap-1 flex-1">
+                <div>
+                  <div className="flex gap-1">
                     {slots.map((slot, i) => {
                       const isActive = slot.status === "ACTIVE";
                       const isNoData = slot.status === "NODATA";
@@ -680,6 +708,14 @@ export default function Dashboard() {
                         : isNoData
                           ? "rgba(255,255,255,0.04)"
                           : "var(--slot-idle)";
+                      const stateText =
+                        slot.status === "ACTIVE"
+                          ? "活跃"
+                          : slot.status === "IDLE"
+                            ? "空闲"
+                            : slot.status === "BLOCKED"
+                              ? "已限制"
+                              : "无数据";
                       return (
                         <div
                           key={i}
@@ -690,19 +726,25 @@ export default function Dashboard() {
                               ? `1px solid ${dc.slot}`
                               : "1px solid rgba(255,255,255,0.04)",
                           }}
-                          title={`${slot.time} — ${slot.status === "ACTIVE" ? slot.type : slot.status === "IDLE" ? "空闲" : slot.status === "BLOCKED" ? "已限制" : "无数据"}`}
+                          title={`${slot.time}–${slot.endTime} ${stateText}`}
                         />
                       );
                     })}
                   </div>
-                  <span className="text-[11px] w-8" style={{ color: "var(--t3)" }}>
-                    now
-                  </span>
+                  <div
+                    className="flex justify-between mt-1.5 text-[11px] font-mono"
+                    style={{ color: "var(--t3)" }}
+                  >
+                    <span>-20m</span>
+                    <span>-10m</span>
+                    <span>now</span>
+                  </div>
                 </div>
               </div>
             );
           })}
         </div>
+        )}
       </div>
     </div>
   );
