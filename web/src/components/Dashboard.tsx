@@ -6,6 +6,7 @@ import SlideConfirm from "./SlideConfirm";
 import { isHuawei } from "../utils/device";
 import RollingNumber from "./RollingNumber";
 import { toast } from "./Toast";
+import { useTheme } from "../ThemeContext";
 
 
 /** 用量环：lucian #099 的「第二圈叠走 + 超限带影端头」技法（单环版，SVG 描边） */
@@ -91,6 +92,8 @@ function deviceColor(mac: string, name: string) {
 }
 
 export default function Dashboard() {
+  const { theme } = useTheme();
+  const minimal = theme === "minimal";
   const [data, setData] = useState<UserData | null>(null);
   const [recentActivity, setRecentActivity] = useState<RecentDeviceActivity[]>([]);
   const [loading, setLoading] = useState(true);
@@ -411,28 +414,50 @@ export default function Dashboard() {
 
                 {/* ─── 操作按钮（贴底：两张卡的这一行 + 滑动确认行默认同高） ─── */}
                 <div className="mt-auto flex flex-wrap gap-2 pt-3">
-                  <button
-                    onClick={() => run(() => kidAdjust(dev.mac, 1800), `${dev.name} +30 分钟`)}
-                    className="px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer"
-                    style={{
-                      background: "rgba(34,197,94,0.12)",
-                      border: "1px solid rgba(34,197,94,0.3)",
-                      color: "var(--ok)",
-                    }}
-                  >
-                    +30min
-                  </button>
-                  <button
-                    onClick={() => run(() => kidAdjust(dev.mac, -1800), `${dev.name} -30 分钟`)}
-                    className="px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer"
-                    style={{
-                      background: "rgba(230,173,173,0.12)",
-                      border: "1px solid rgba(230,173,173,0.3)",
-                      color: "var(--err)",
-                    }}
-                  >
-                    -30min
-                  </button>
+                  {minimal ? (
+                    /* 极简主题：±30 合并成一个分段控件 */
+                    <div className="seg" role="group" aria-label={`${dev.name} 加减时间`}>
+                      <button
+                        className="seg-btn"
+                        aria-label={`${dev.name} 加 30 分钟`}
+                        onClick={() => run(() => kidAdjust(dev.mac, 1800), `${dev.name} +30 分钟`)}
+                      >
+                        +30
+                      </button>
+                      <button
+                        className="seg-btn"
+                        aria-label={`${dev.name} 减 30 分钟`}
+                        onClick={() => run(() => kidAdjust(dev.mac, -1800), `${dev.name} -30 分钟`)}
+                      >
+                        −30
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <button
+                        onClick={() => run(() => kidAdjust(dev.mac, 1800), `${dev.name} +30 分钟`)}
+                        className="px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer"
+                        style={{
+                          background: "rgba(34,197,94,0.12)",
+                          border: "1px solid rgba(34,197,94,0.3)",
+                          color: "var(--ok)",
+                        }}
+                      >
+                        +30min
+                      </button>
+                      <button
+                        onClick={() => run(() => kidAdjust(dev.mac, -1800), `${dev.name} -30 分钟`)}
+                        className="px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer"
+                        style={{
+                          background: "rgba(230,173,173,0.12)",
+                          border: "1px solid rgba(230,173,173,0.3)",
+                          color: "var(--err)",
+                        }}
+                      >
+                        -30min
+                      </button>
+                    </>
+                  )}
                   {/* #018 步进框：未聚焦时用逐位滚动的数字盖在上面，聚焦后直接输入 */}
                   <div className="relative w-16">
                     <input
@@ -482,20 +507,37 @@ export default function Dashboard() {
                   >
                     设定
                   </button>
-                  <button
-                    onClick={() => {
-                      const paused = data?.config?.[`PAUSE_${dev.mac.toUpperCase()}`] === "true";
-                      run(() => pauseDevice(dev.mac, !paused), paused ? `${dev.name} 恢复管控` : `${dev.name} 进入大人模式`);
-                    }}
-                    className="px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer"
-                    style={{
-                      background: "rgba(210,174,110,0.12)",
-                      border: "1px solid rgba(210,174,110,0.3)",
-                      color: "var(--hw)",
-                    }}
-                  >
-                    {data?.config?.[`PAUSE_${dev.mac.toUpperCase()}`] === "true" ? "恢复管控" : "大人模式"}
-                  </button>
+                  {minimal ? (
+                    /* 极简主题：大人模式改成状态胶囊开关（role=switch） */
+                    <button
+                      role="switch"
+                      aria-checked={data?.config?.[`PAUSE_${dev.mac.toUpperCase()}`] === "true"}
+                      aria-label={`${dev.name} 大人模式`}
+                      onClick={() => {
+                        const paused = data?.config?.[`PAUSE_${dev.mac.toUpperCase()}`] === "true";
+                        run(() => pauseDevice(dev.mac, !paused), paused ? `${dev.name} 恢复管控` : `${dev.name} 进入大人模式`);
+                      }}
+                      className="cap-sw cursor-pointer"
+                    >
+                      <span className="cap-sw-dot" aria-hidden="true" />
+                      {data?.config?.[`PAUSE_${dev.mac.toUpperCase()}`] === "true" ? "恢复管控" : "大人模式"}
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => {
+                        const paused = data?.config?.[`PAUSE_${dev.mac.toUpperCase()}`] === "true";
+                        run(() => pauseDevice(dev.mac, !paused), paused ? `${dev.name} 恢复管控` : `${dev.name} 进入大人模式`);
+                      }}
+                      className="px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer"
+                      style={{
+                        background: "rgba(210,174,110,0.12)",
+                        border: "1px solid rgba(210,174,110,0.3)",
+                        color: "var(--hw)",
+                      }}
+                    >
+                      {data?.config?.[`PAUSE_${dev.mac.toUpperCase()}`] === "true" ? "恢复管控" : "大人模式"}
+                    </button>
+                  )}
                   {data?.config?.[`SWITCH_${dev.mac.toUpperCase()}`] !== "false" ? (
                     <SlideConfirm
                       label="滑动禁止上网"

@@ -106,7 +106,7 @@ export default function Layout() {
         </div>
       </aside>
 
-      <div className="flex-1 min-w-0 flex flex-col md:pl-[208px]">
+      <div className="main-wrap flex-1 min-w-0 flex flex-col md:pl-[208px]">
         {/* ━━ 手机顶部导航 ━━ */}
         <header
           className="md:hidden top-0 z-50 glass"
