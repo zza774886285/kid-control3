@@ -1,14 +1,15 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from "react";
 
 /** 主题：dark（深空蓝灰，默认）/ buzz（巴斯光年）/ light（瑞士白）/ minimal（极简·去 AI 味） */
-export type Theme = "dark" | "buzz" | "light" | "minimal" | "auto";
-const THEMES: Theme[] = ["dark", "buzz", "light", "minimal", "auto"];
+export type Theme = "dark" | "buzz" | "light" | "minimal" | "mac" | "auto";
+const THEMES: Theme[] = ["dark", "buzz", "light", "minimal", "mac", "auto"];
 
 export const THEME_META: Record<Theme, { label: string; icon: string }> = {
   dark: { label: "深空", icon: "🌌" },
   buzz: { label: "巴斯光年", icon: "🚀" },
   light: { label: "浅色", icon: "☀️" },
   minimal: { label: "极简", icon: "▢" },
+  mac: { label: "macOS 玻璃", icon: "⌘" },
   auto: { label: "跟随系统", icon: "◐" },
 };
 

@@ -51,7 +51,7 @@ function MiniBar({
   const pct = max <= 0 ? 100 : Math.min((value / max) * 100, 100);
   return (
     <div
-      className="h-2.5 rounded-full overflow-hidden"
+      className="h-1.5 rounded-full overflow-hidden"
       style={{ background: "rgba(148,163,184,0.12)" }}
     >
       <div
@@ -251,7 +251,7 @@ export default function Dashboard() {
               <div key={k.label} className="glass rounded-2xl px-4 py-3">
                 <div className="text-[11px]" style={{ color: "var(--t3)" }}>{k.label}</div>
                 <div className="flex items-baseline gap-1 mt-1">
-                  <RollingNumber className="text-2xl font-bold font-mono whitespace-nowrap" style={{ color: k.color }} value={k.value} />
+                  <RollingNumber className="text-2xl font-bold font-mono whitespace-nowrap tracking-tight" style={{ color: k.color }} value={k.value} />
                   {k.unit && <span className="text-xs whitespace-nowrap" style={{ color: "var(--t3)" }}>{k.unit}</span>}
                 </div>
               </div>
@@ -584,13 +584,12 @@ export default function Dashboard() {
                       return (
                         <div
                           key={i}
-                          className="flex-1 h-5 rounded-sm transition-all duration-300"
+                          className="flex-1 h-5 rounded-md transition-all duration-300"
                           style={{
                             background: bg,
                             border: isActive
                               ? `1px solid ${dc.slot}`
                               : "1px solid rgba(255,255,255,0.04)",
-                            boxShadow: isActive ? `0 0 10px ${dc.slot}` : "none",
                           }}
                           title={`${slot.time} — ${slot.status === "ACTIVE" ? slot.type : slot.status === "IDLE" ? "空闲" : slot.status === "BLOCKED" ? "已限制" : "无数据"}`}
                         />
