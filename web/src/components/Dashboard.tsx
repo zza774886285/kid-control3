@@ -312,7 +312,7 @@ export default function Dashboard() {
                 />
               )}
 
-              <div className="relative z-10">
+              <div className="relative z-10 flex h-full flex-col">
                 {/* 设备头部 */}
                 <div className="flex items-start justify-between mb-4">
                   <div className="flex items-center gap-3">
@@ -363,7 +363,7 @@ export default function Dashboard() {
                   </div>
                 </div>
 
-                {/* 状态徽标 */}
+                {/* 状态徽标（有就显示；下方操作区已贴底，徽标有无不影响对齐） */}
                 {statusBadge && (
                   <div
                     className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium mb-3"
@@ -409,8 +409,8 @@ export default function Dashboard() {
                   </div>
                 )}
 
-                {/* ─── 操作按钮 ─── */}
-                <div className="flex flex-wrap gap-2 mt-3">
+                {/* ─── 操作按钮（贴底：两张卡的这一行 + 滑动确认行默认同高） ─── */}
+                <div className="mt-auto flex flex-wrap gap-2 pt-3">
                   <button
                     onClick={() => run(() => kidAdjust(dev.mac, 1800), `${dev.name} +30 分钟`)}
                     className="px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer"
