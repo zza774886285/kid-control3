@@ -1,3 +1,5 @@
+import HoldButton from "./HoldButton";
+import { toast } from "./Toast";
 import { useEffect, useMemo, useState } from "react";
 import { fetchSettings, postSettings, setVacation, fetchGameIps, addGameIp, removeGameIp, addGameDomain, removeGameDomain } from "../api";
 import type { GameIpEntry } from "../types";
@@ -139,8 +141,13 @@ function GameIpManager() {
                 <span className="font-mono" style={{ color: "var(--t1)" }}>{ip.addr}</span>
                 {ip.label && <span style={{ color: "var(--t3)" }}>({ip.label})</span>}
               </div>
-              <button onClick={() => handleRemoveIp(ip.addr)}
-                className="cursor-pointer transition-colors" style={{ color: "var(--err)" }}>删除</button>
+              <HoldButton
+                label="删除"
+                ariaLabel={`长按删除 ${ip.addr}`}
+                onConfirm={() => handleRemoveIp(ip.addr)}
+                className="cursor-pointer transition-colors"
+                style={{ color: "var(--err)" }}
+              />
             </div>
           ))}
           {manualIps.length === 0 && (
@@ -199,8 +206,13 @@ function GameIpManager() {
                   <span className="font-mono" style={{ color: "var(--t1)" }}>{ip.addr}</span>
                   {ip.first_seen && <span style={{ color: "var(--t3)" }}>{ip.first_seen}</span>}
                 </div>
-                <button onClick={() => handleRemoveIp(ip.addr)}
-                  className="cursor-pointer transition-colors" style={{ color: "var(--err)" }}>删除</button>
+                <HoldButton
+                  label="删除"
+                  ariaLabel={`长按删除 ${ip.addr}`}
+                  onConfirm={() => handleRemoveIp(ip.addr)}
+                  className="cursor-pointer transition-colors"
+                  style={{ color: "var(--err)" }}
+                />
               </div>
             ))}
             {visibleAuto.length === 0 && (
@@ -269,14 +281,18 @@ export default function SettingsPage() {
         });
         if (tabletsResult.ok) {
           setMsg("✅ 保存成功");
+          toast("设置已保存", "ok");
         } else {
           setMsg("❌ " + (tabletsResult.error || "设备保存失败"));
+          toast(tabletsResult.error || "设备保存失败", "err");
         }
       } else {
         setMsg("❌ " + (result.error || "保存失败"));
+        toast(result.error || "保存失败", "err");
       }
     } catch {
       setMsg("❌ 保存失败");
+      toast("保存失败", "err");
     }
     setTimeout(() => setMsg(""), 2000);
     setSaving(false);
@@ -360,13 +376,13 @@ export default function SettingsPage() {
             <div key={mac} className="rounded-xl p-4 space-y-3" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
               <div className="flex items-center justify-between">
                 <span className="text-xs font-mono" style={{ color: "var(--t3)" }}>{mac}</span>
-                <button
-                  onClick={() => removeTablet(mac)}
+                <HoldButton
+                  label="删除"
+                  ariaLabel={`长按删除设备 ${mac}`}
+                  onConfirm={() => removeTablet(mac)}
                   className="text-xs cursor-pointer transition-colors"
                   style={{ color: "var(--err)" }}
-                >
-                  删除
-                </button>
+                />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>

@@ -4,6 +4,8 @@ import { fetchData, fetchRecentActivity, kidAdjust, kidSetRemaining, pauseDevice
 import RealTimeActivity from "./RealTimeActivity";
 import SlideConfirm from "./SlideConfirm";
 import { isHuawei } from "../utils/device";
+import RollingNumber from "./RollingNumber";
+import { toast } from "./Toast";
 
 
 /** 用量环：lucian #099 的「第二圈叠走 + 超限带影端头」技法（单环版，SVG 描边） */
@@ -93,6 +95,19 @@ export default function Dashboard() {
   const [recentActivity, setRecentActivity] = useState<RecentDeviceActivity[]>([]);
   const [loading, setLoading] = useState(true);
   const [remainingInputs, setRemainingInputs] = useState<Record<string, string>>({});
+  const [focusMac, setFocusMac] = useState<string | null>(null);
+
+  /** 统一的操作封装：成功/失败都弹 toast（之前失败只写 console，界面没反应） */
+  const run = async (fn: () => Promise<unknown>, okMsg: string) => {
+    try {
+      await fn();
+      toast(okMsg, "ok");
+    } catch (e) {
+      console.error(e);
+      toast("操作失败，请重试", "err");
+    }
+    setTimeout(load, 500);
+  };
 
   // 主数据加载
   const load = useCallback(async () => {
@@ -127,15 +142,47 @@ export default function Dashboard() {
   }, [load]);
 
   if (loading && !data) {
+    // #439 骨架屏：位置和真实卡片一致，先占位 + 微光
     return (
-      <div className="flex items-center justify-center py-20">
-        <div
-          className="w-8 h-8 border-2 rounded-full animate-spin"
-          style={{
-            borderColor: "var(--acc)",
-            borderTopColor: "transparent",
-          }}
-        />
+      <div className="space-y-6" aria-busy="true" aria-label="加载中">
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="sk h-6 w-32" />
+            <div className="sk h-3 w-40 mt-2" />
+          </div>
+          <div className="sk h-3 w-24" />
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="glass rounded-2xl px-4 py-3">
+              <div className="sk h-3 w-16" />
+              <div className="sk h-6 w-12 mt-2" />
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {[0, 1].map((i) => (
+            <div key={i} className="glass rounded-2xl p-5" style={{ height: 341 }}>
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="sk w-10 h-10 rounded-xl" />
+                  <div>
+                    <div className="sk h-4 w-16" />
+                    <div className="sk h-3 w-12 mt-2" />
+                  </div>
+                </div>
+                <div className="sk w-[76px] h-[76px] rounded-full" />
+              </div>
+              <div className="sk h-2.5 w-full rounded-full mt-6" />
+              <div className="sk h-8 w-40 mt-6" />
+            </div>
+          ))}
+        </div>
+        <div className="glass rounded-2xl p-5">
+          <div className="sk h-4 w-24" />
+          <div className="sk h-10 w-full mt-4" />
+          <div className="sk h-10 w-full mt-3" />
+        </div>
       </div>
     );
   }
@@ -204,7 +251,7 @@ export default function Dashboard() {
               <div key={k.label} className="glass rounded-2xl px-4 py-3">
                 <div className="text-[11px]" style={{ color: "var(--t3)" }}>{k.label}</div>
                 <div className="flex items-baseline gap-1 mt-1">
-                  <span className="text-2xl font-bold font-mono whitespace-nowrap" style={{ color: k.color }}>{k.value}</span>
+                  <RollingNumber className="text-2xl font-bold font-mono whitespace-nowrap" style={{ color: k.color }} value={k.value} />
                   {k.unit && <span className="text-xs whitespace-nowrap" style={{ color: "var(--t3)" }}>{k.unit}</span>}
                 </div>
               </div>
@@ -304,12 +351,11 @@ export default function Dashboard() {
                         color={over ? "var(--err)" : dc.ring}
                         over={over}
                       />
-                      <div
+                      <RollingNumber
                         className="absolute text-[26px] font-bold font-mono leading-none"
                         style={{ color: over ? "var(--err)" : "var(--t1)" }}
-                      >
-                        {remainMin ?? "--"}
-                      </div>
+                        value={remainMin ?? "--"}
+                      />
                     </div>
                     <div className="text-[11px] leading-none" style={{ color: "var(--t3)" }}>
                       剩余分钟
@@ -366,10 +412,7 @@ export default function Dashboard() {
                 {/* ─── 操作按钮 ─── */}
                 <div className="flex flex-wrap gap-2 mt-3">
                   <button
-                    onClick={async () => {
-                      try { await kidAdjust(dev.mac, 1800); } catch (e) { console.error(e); }
-                      setTimeout(load, 500);
-                    }}
+                    onClick={() => run(() => kidAdjust(dev.mac, 1800), `${dev.name} +30 分钟`)}
                     className="px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer"
                     style={{
                       background: "rgba(34,197,94,0.12)",
@@ -380,10 +423,7 @@ export default function Dashboard() {
                     +30min
                   </button>
                   <button
-                    onClick={async () => {
-                      try { await kidAdjust(dev.mac, -1800); } catch (e) { console.error(e); }
-                      setTimeout(load, 500);
-                    }}
+                    onClick={() => run(() => kidAdjust(dev.mac, -1800), `${dev.name} -30 分钟`)}
                     className="px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer"
                     style={{
                       background: "rgba(230,173,173,0.12)",
@@ -393,31 +433,45 @@ export default function Dashboard() {
                   >
                     -30min
                   </button>
-                  <input
-                    type="number"
-                    min={0}
-                    step={1}
-                    aria-label={`给 ${dev.name} 设定分钟数`}
-                    placeholder="分钟"
-                    value={remainingInputs[dev.mac] ?? ""}
-                    onChange={(e) => setRemainingInputs((prev) => ({ ...prev, [dev.mac]: e.target.value }))}
-                    className="w-16 px-2 py-2 rounded-lg text-xs text-center outline-none transition-all"
-                    style={{
-                      background: "rgba(255,255,255,0.04)",
-                      border: "1px solid rgba(255,255,255,0.1)",
-                      color: "var(--t1)",
-                    }}
-                  />
+                  {/* #018 步进框：未聚焦时用逐位滚动的数字盖在上面，聚焦后直接输入 */}
+                  <div className="relative w-16">
+                    <input
+                      type="number"
+                      min={0}
+                      step={1}
+                      aria-label={`给 ${dev.name} 设定分钟数`}
+                      placeholder="分钟"
+                      value={remainingInputs[dev.mac] ?? ""}
+                      onFocus={() => setFocusMac(dev.mac)}
+                      onBlur={() => setFocusMac(null)}
+                      onChange={(e) => setRemainingInputs((prev) => ({ ...prev, [dev.mac]: e.target.value }))}
+                      className="roll-input w-full px-2 py-2 rounded-lg text-xs text-center outline-none transition-all"
+                      style={{
+                        background: "rgba(255,255,255,0.04)",
+                        border: "1px solid rgba(255,255,255,0.1)",
+                        color:
+                          focusMac === dev.mac || !(remainingInputs[dev.mac] ?? "")
+                            ? "var(--t1)"
+                            : "transparent",
+                        caretColor: "var(--t1)",
+                      }}
+                    />
+                    {focusMac !== dev.mac && (remainingInputs[dev.mac] ?? "") !== "" && (
+                      <span
+                        className="absolute inset-0 flex items-center justify-center pointer-events-none text-xs font-mono"
+                        style={{ color: "var(--t1)" }}
+                      >
+                        <RollingNumber value={remainingInputs[dev.mac]!} />
+                      </span>
+                    )}
+                  </div>
                   <button
-                    onClick={async () => {
+                    onClick={() => {
                       const raw = (remainingInputs[dev.mac] ?? "").trim();
                       if (raw === "") return;
                       const minutes = Number(raw);
                       if (!Number.isInteger(minutes) || minutes < 0) return;
-                      try {
-                        await kidSetRemaining(dev.mac, minutes);
-                        setTimeout(load, 500);
-                      } catch (e) { console.error(e); }
+                      run(() => kidSetRemaining(dev.mac, minutes), `${dev.name} 剩余时间设为 ${minutes} 分钟`);
                     }}
                     className="px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer"
                     style={{
@@ -429,10 +483,9 @@ export default function Dashboard() {
                     设定
                   </button>
                   <button
-                    onClick={async () => {
+                    onClick={() => {
                       const paused = data?.config?.[`PAUSE_${dev.mac.toUpperCase()}`] === "true";
-                      try { await pauseDevice(dev.mac, !paused); } catch (e) { console.error(e); }
-                      setTimeout(load, 500);
+                      run(() => pauseDevice(dev.mac, !paused), paused ? `${dev.name} 恢复管控` : `${dev.name} 进入大人模式`);
                     }}
                     className="px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer"
                     style={{
@@ -446,17 +499,11 @@ export default function Dashboard() {
                   {data?.config?.[`SWITCH_${dev.mac.toUpperCase()}`] !== "false" ? (
                     <SlideConfirm
                       label="滑动禁止上网"
-                      onConfirm={async () => {
-                        try { await switchDevice(dev.mac, false); } catch (e) { console.error(e); }
-                        setTimeout(load, 500);
-                      }}
+                      onConfirm={() => run(() => switchDevice(dev.mac, false), `${dev.name} 已禁止上网`)}
                     />
                   ) : (
                     <button
-                      onClick={async () => {
-                        try { await switchDevice(dev.mac, true); } catch (e) { console.error(e); }
-                        setTimeout(load, 500);
-                      }}
+                      onClick={() => run(() => switchDevice(dev.mac, true), `${dev.name} 已恢复上网`)}
                       className="px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer"
                       style={{
                         background: "rgba(34,197,94,0.12)",

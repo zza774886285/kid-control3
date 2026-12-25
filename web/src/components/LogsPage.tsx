@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ActivityLog, Device } from "../types";
 import { fetchActivityLog, fetchData } from "../api";
 
@@ -40,6 +40,9 @@ function slotIndex(hhmm: string) {
 export default function LogsPage() {
   const [devices, setDevices] = useState<Device[]>([]);
   const [mac, setMac] = useState("");
+  const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
+  const pillWrap = useRef<HTMLDivElement>(null);
+  const pillBtns = useRef<Record<string, HTMLButtonElement | null>>({});
   const [date, setDate] = useState(today());
   const [log, setLog] = useState<ActivityLog | null>(null);
   const [loading, setLoading] = useState(false);
@@ -172,6 +175,15 @@ export default function LogsPage() {
   }, [bucketSource]);
 
   /** 每个 10 分钟格子的主类别：优先监控类（视频/游戏），否则算「其它流量」 */
+  useLayoutEffect(() => {
+    const el = pillBtns.current[mac];
+    const wrap = pillWrap.current;
+    if (!el || !wrap) return;
+    const r = el.getBoundingClientRect();
+    const wr = wrap.getBoundingClientRect();
+    setPill({ x: r.left - wr.left, w: r.width });
+  }, [mac, devices]);
+
   const slotColor = (idx: number) => {
     const b = bucketBySlot.get(idx);
     if (!b || b.minutes === 0) return "rgba(255,255,255,0.04)";
@@ -216,20 +228,30 @@ export default function LogsPage() {
         </div>
       </div>
 
-      {/* 设备切换 */}
-      <div className="flex flex-wrap gap-2">
+      {/* 设备切换（#039 滑动胶囊） */}
+      <div ref={pillWrap} className="relative flex flex-wrap gap-2">
+        {pill && (
+          <span
+            className="sliding-pill"
+            aria-hidden="true"
+            style={{ width: pill.w, transform: `translateX(${pill.x}px)` }}
+          />
+        )}
         {devices.map((d) => {
           const active = d.mac === mac;
           return (
             <button
               key={d.mac}
+              ref={(el) => {
+                pillBtns.current[d.mac] = el;
+              }}
               onClick={() => setMac(d.mac)}
-              className="px-4 py-2 rounded-full text-sm cursor-pointer transition-all"
-              style={
-                active
-                  ? { background: "var(--acc-g2)", border: "1px solid var(--acc-g)", color: "var(--acc)" }
-                  : { background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)", color: "var(--t3)" }
-              }
+              className="relative z-[1] px-4 py-2 rounded-full text-sm cursor-pointer transition-colors"
+              style={{
+                background: "transparent",
+                border: `1px solid ${active ? "transparent" : "rgba(255,255,255,0.06)"}`,
+                color: active ? "var(--acc)" : "var(--t3)",
+              }}
             >
               {d.name}
             </button>
@@ -279,14 +301,18 @@ export default function LogsPage() {
                   .map((a) => `${a.label}${a.monitored ? "" : "(未监控)"} ${a.minutes}分`)
                   .join("，")}`
               : `${String(Math.floor((i * 10) / 60)).padStart(2, "0")}:${String((i * 10) % 60).padStart(2, "0")} 无流量`;
+            const mins = b?.minutes ?? 0;
+            // #151 热力图：统一格子高度，用明度档位表示强度
+            const lvl = mins === 0 ? 1 : mins <= 2 ? 0.45 : mins <= 6 ? 0.72 : 1;
             return (
               <div
                 key={i}
                 title={title}
-                className="flex-1 rounded-sm transition-colors"
+                className="flex-1 rounded-[3px] transition-all duration-200 hover:brightness-125"
                 style={{
-                  height: b && b.minutes > 0 ? 26 : 14,
-                  background: slotColor(i),
+                  height: 26,
+                  background: mins === 0 ? "rgba(148,163,184,0.14)" : slotColor(i),
+                  opacity: mins === 0 ? 1 : lvl,
                   border: i % 6 === 0 ? "1px solid rgba(255,255,255,0.08)" : "none",
                 }}
               />

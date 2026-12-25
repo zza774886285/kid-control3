@@ -104,7 +104,7 @@ export default function RealTimeActivity({ windows, devices }: Props) {
           const devColor = isHw ? "var(--hw)" : "var(--ip)";
 
           return (
-            <div key={dev.mac} className="flex items-center gap-3">
+            <div key={`${dev.mac}-${dev.activityType}`} className="feed-row flex items-center gap-3">
               <div className="relative flex-shrink-0">
                 <div
                   className="w-10 h-10 rounded-xl flex items-center justify-center text-lg transition-all duration-300"

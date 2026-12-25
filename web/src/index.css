@@ -572,3 +572,93 @@ body .font-mono {
 @media (max-width: 767px) {
   .save-bar { bottom: calc(55px + env(safe-area-inset-bottom, 0px)) !important; }
 }
+
+/* ━━━━ 素材库动效（lucian）：逐位滚动 / toast / 凹口 tab / 滑动胶囊 / 骨架屏 / 长按删除 / 列表浮入 ━━━━ */
+
+/* #098 逐位滚动数字 */
+.rn { display: inline-flex; align-items: center; height: 1em; height: 1lh; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rn-col { display: inline-block; width: 1ch; height: 1em; overflow: hidden; line-height: 1em; vertical-align: baseline; }
+.rn-strip { display: flex; flex-direction: column; transition: transform .55s cubic-bezier(.2, .8, .2, 1); }
+.rn-still { transition: none; }
+.rn-d { display: block; height: 1em; line-height: 1em; text-align: center; }
+
+/* #435 / #070 toast：新的一条从下方顶上来，旧的缩到后面 */
+.toast-host {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(26px + env(safe-area-inset-bottom, 0px));
+  z-index: 120; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  pointer-events: none;
+}
+@media (max-width: 767px) { .toast-host { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); } }
+.toast {
+  position: relative; display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 14px; border-radius: 14px;
+  background: var(--bg-card); color: var(--t1);
+  border: 1px solid var(--glass-b);
+  box-shadow: 0 12px 32px -14px rgba(0, 0, 0, .55);
+  font-size: 13px; line-height: 1.2;
+  animation: toast-in .34s cubic-bezier(.2, .8, .2, 1) both;
+}
+.toast:not(:last-child) { transform: scale(.94) translateY(2px); opacity: .72; }
+.toast-ok .toast-ico { color: var(--ok); }
+.toast-err .toast-ico { color: var(--err); }
+.toast-ico { display: inline-flex; }
+.toast-ring { stroke-dasharray: 63; stroke-dashoffset: 63; animation: toast-draw .5s .1s ease-out forwards; }
+.toast-tick { stroke-dasharray: 18; stroke-dashoffset: 18; animation: toast-draw .32s .34s ease-out forwards; }
+.toast-bar {
+  position: absolute; left: 12px; right: 12px; bottom: 4px; height: 2px; border-radius: 2px;
+  background: currentColor; opacity: .16; transform-origin: left;
+  animation: toast-bar 2.6s linear forwards;
+}
+@keyframes toast-in { from { transform: translateY(16px) scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes toast-draw { to { stroke-dashoffset: 0; } }
+@keyframes toast-bar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* #041 底部标签栏：凹口跟着选中项滑动，选中图标上浮 */
+.tab-notch {
+  position: absolute; top: 0; left: 0; width: 25%; height: 16px;
+  background: var(--bg); border-radius: 0 0 14px 14px;
+  transition: transform .34s cubic-bezier(.2, .8, .2, 1);
+  pointer-events: none;
+}
+.tab-ic {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: 999px;
+  transition: transform .34s cubic-bezier(.2, .8, .2, 1), background .2s;
+}
+.tab-on .tab-ic { transform: translateY(-7px); background: var(--acc); color: var(--bg); }
+[data-theme="minimal"] .tab-on .tab-ic { color: #101014; }
+
+/* #039 滑动胶囊 tab */
+.sliding-pill {
+  position: absolute; top: 0; left: 0; height: 100%;
+  border-radius: 999px; background: var(--acc-g2); border: 1px solid var(--acc-g);
+  transition: transform .32s cubic-bezier(.2, .8, .2, 1), width .32s cubic-bezier(.2, .8, .2, 1);
+  pointer-events: none;
+}
+
+/* #439 骨架屏 */
+.sk {
+  border-radius: 14px;
+  background: linear-gradient(90deg, rgba(148, 163, 184, .10) 25%, rgba(148, 163, 184, .18) 37%, rgba(148, 163, 184, .10) 63%);
+  background-size: 400% 100%;
+  animation: sk-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes sk-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+/* #003 长按删除 */
+.hold-btn { position: relative; overflow: hidden; }
+.hold-fill {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  background: currentColor; opacity: .28; pointer-events: none;
+}
+
+/* #384 列表条目浮入 */
+.feed-row { animation: feed-in .42s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes feed-in { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .rn-strip, .toast, .toast-bar, .tab-notch, .tab-ic, .sliding-pill, .feed-row, .sk { animation: none !important; transition: none !important; }
+}
+
+.roll-input::placeholder { color: var(--t3); opacity: 1; }

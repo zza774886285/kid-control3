@@ -3,6 +3,7 @@ import { Outlet, Link, useLocation } from "react-router-dom";
 import ThemeToggle from "./ThemeToggle";
 import { useTheme } from "../ThemeContext";
 import { setEmojiIcons } from "../emojiIcons";
+import { ToastHost } from "./Toast";
 import { fetchData } from "../api";
 
 const NAV = [
@@ -131,7 +132,7 @@ export default function Layout() {
           <Outlet />
         </main>
 
-        {/* ━━ 手机底部 Tab Bar（HIG：底部标签栏） ━━ */}
+        {/* ━━ 手机底部 Tab Bar（HIG：#041 凹口标签栏） ━━ */}
         <nav
           className="md:hidden fixed bottom-0 left-0 right-0 z-50 glass"
           aria-label="主导航"
@@ -142,7 +143,12 @@ export default function Layout() {
             paddingBottom: "env(safe-area-inset-bottom, 0px)",
           }}
         >
-          <div className="grid grid-cols-4">
+          <div className="relative grid grid-cols-4">
+            <span
+              className="tab-notch"
+              aria-hidden="true"
+              style={{ transform: `translateX(${Math.max(NAV.findIndex((i) => isActive(i.path)), 0) * 100}%)` }}
+            />
             {NAV.map((item) => {
               const active = isActive(item.path);
               return (
@@ -150,16 +156,18 @@ export default function Layout() {
                   key={item.path}
                   to={item.path}
                   aria-current={active ? "page" : undefined}
-                  className="flex flex-col items-center justify-center gap-1 h-[52px] text-[11px] font-medium"
+                  className={`relative z-[1] flex flex-col items-center justify-center gap-1 h-[52px] text-[11px] font-medium${active ? " tab-on" : ""}`}
                   style={{ color: active ? "var(--acc)" : "var(--t3)" }}
                 >
-                  <span className="text-[19px] leading-none" aria-hidden="true">{item.icon}</span>
+                  <span className="tab-ic text-[19px] leading-none" aria-hidden="true">{item.icon}</span>
                   <span>{item.label}</span>
                 </Link>
               );
             })}
           </div>
         </nav>
+
+        <ToastHost />
       </div>
     </div>
   );
