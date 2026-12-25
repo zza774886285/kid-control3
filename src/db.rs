@@ -457,7 +457,7 @@ impl Database {
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
              ON CONFLICT(mac, ts) DO UPDATE SET
                ip = excluded.ip,
-               download_bytes = excluded.download_bytes,
+               download_bytes = MAX(video_windows.download_bytes, excluded.download_bytes),
                dns_total_queries = excluded.dns_total_queries,
                video_domains = excluded.video_domains,
                video_platforms = excluded.video_platforms,
@@ -490,17 +490,22 @@ impl Database {
     /// 爱快用量采集落库：某分钟判定为「在用某个 App」时写入。
     /// 不存在则新建一行，已存在则按优先级升级：BLOCKED 不动、游戏覆盖其他、
     /// 空/none/other 被具体 App 覆盖，视频之间不互相覆盖。
+    ///
+    /// `download_bytes` 只做观测（2026-12-25 起）：记该分钟这一 App 的字节增量，
+    /// 供以后按品类定后台/前台阈值用，判定逻辑不看它。取 MAX 单调增，避免
+    /// DNS 路径（bytes_delta=0）后来把已有字节冲掉。
     pub fn upsert_activity_minute(
         &self,
         mac: &str,
         date: &str,
         ts: &str,
         activity_type: &str,
+        download_bytes: i64,
     ) -> Result<()> {
         let conn = self.conn.lock().unwrap();
         conn.execute(
-            "INSERT INTO video_windows (ts, date, mac, ip, video_status, activity_type, video_score)
-             VALUES (?1, ?2, ?3, '', 'ACTIVE', ?4, 100)
+            "INSERT INTO video_windows (ts, date, mac, ip, video_status, activity_type, video_score, download_bytes)
+             VALUES (?1, ?2, ?3, '', 'ACTIVE', ?4, 100, ?5)
              ON CONFLICT(mac, ts) DO UPDATE SET
                video_status = CASE
                  WHEN video_windows.video_status = 'BLOCKED' THEN 'BLOCKED'
@@ -509,9 +514,10 @@ impl Database {
                  WHEN video_windows.video_status = 'BLOCKED' THEN video_windows.activity_type
                  WHEN excluded.activity_type LIKE 'game%' THEN excluded.activity_type
                  WHEN video_windows.activity_type IN ('none', 'other', '') THEN excluded.activity_type
-                 ELSE video_windows.activity_type END
+                 ELSE video_windows.activity_type END,
+               download_bytes = MAX(video_windows.download_bytes, excluded.download_bytes)
              WHERE video_windows.date = excluded.date",
-            params![ts, date, mac, activity_type],
+            params![ts, date, mac, activity_type, download_bytes],
         )?;
         Ok(())
     }
@@ -1639,24 +1645,27 @@ mod minute_index_tests {
         let db = Database::new(path.to_str().unwrap()).expect("建库");
 
         // 新建
-        db.upsert_activity_minute("AA:BB", "2026-12-19", "13:05", "xiaohongshu")
+        db.upsert_activity_minute("AA:BB", "2026-12-19", "13:05", "xiaohongshu", 40_000)
             .expect("写入");
         let w = db.get_video_windows("AA:BB", "2026-12-19");
         assert_eq!(w.len(), 1);
         assert_eq!(w[0].video_status, "ACTIVE");
         assert_eq!(w[0].activity_type, "xiaohongshu");
+        assert_eq!(w[0].download_bytes, 40_000, "字节要落库");
 
-        // 游戏覆盖视频
-        db.upsert_activity_minute("AA:BB", "2026-12-19", "13:05", "game_egg")
+        // 游戏覆盖视频，字节取大值（DNS 路径 0 不能冲掉已有字节）
+        db.upsert_activity_minute("AA:BB", "2026-12-19", "13:05", "game_egg", 0)
             .expect("写入");
         let w = db.get_video_windows("AA:BB", "2026-12-19");
         assert_eq!(w[0].activity_type, "game_egg");
+        assert_eq!(w[0].download_bytes, 40_000, "0 字节不覆盖已有值");
 
-        // 视频不覆盖游戏
-        db.upsert_activity_minute("AA:BB", "2026-12-19", "13:05", "hongguo")
+        // 视频不覆盖游戏，字节变大要记进去
+        db.upsert_activity_minute("AA:BB", "2026-12-19", "13:05", "hongguo", 120_000)
             .expect("写入");
         let w = db.get_video_windows("AA:BB", "2026-12-19");
         assert_eq!(w[0].activity_type, "game_egg");
+        assert_eq!(w[0].download_bytes, 120_000);
 
         let _ = std::fs::remove_file(&path);
     }

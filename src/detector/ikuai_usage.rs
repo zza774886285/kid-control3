@@ -205,7 +205,8 @@ async fn sample_once(db: &std::sync::Arc<Database>, router: &RouterClient) {
 
         let prev_totals = snap.totals.get(&mac_upper).cloned().unwrap_or_default();
         let mut next_totals: HashMap<String, i64> = HashMap::with_capacity(apps.len());
-        let mut hits: Vec<(Kind, &'static str)> = Vec::new();
+        // (类别, app id, 本轮该 App 字节增量) —— 增量只用于观测落库，判定仍只看 ≥ MIN_DELTA_BYTES
+        let mut hits: Vec<(Kind, &'static str, i64)> = Vec::new();
         for (appname, total) in &apps {
             next_totals.insert(appname.clone(), *total);
             let prev = prev_totals.get(appname).copied().unwrap_or(0);
@@ -224,7 +225,7 @@ async fn sample_once(db: &std::sync::Arc<Database>, router: &RouterClient) {
             if !monitored {
                 continue;
             }
-            hits.push((kind, app_id));
+            hits.push((kind, app_id, delta));
         }
 
         {
@@ -241,18 +242,25 @@ async fn sample_once(db: &std::sync::Arc<Database>, router: &RouterClient) {
         // 本轮有目标 App 增量 → 把上一轮到本轮之间的分钟都标成该类别
         let mut newly_marked: Vec<i64> = Vec::new();
         let mut marked_app: &'static str = "";
+        let mut marked_bytes: i64 = 0;
         if !first_round && !hits.is_empty() && minute >= snap.skip_until_minute {
             // 同一分钟多种类别时游戏优先，避免「边看视频边玩」被算成两类
-            let kind = if hits.iter().any(|(k, _)| *k == Kind::Game) {
+            let kind = if hits.iter().any(|(k, _, _)| *k == Kind::Game) {
                 Kind::Game
             } else {
                 hits[0].0
             };
             marked_app = hits
                 .iter()
-                .find(|(k, _)| *k == kind)
-                .map(|(_, id)| *id)
+                .find(|(k, _, _)| *k == kind)
+                .map(|(_, id, _)| *id)
                 .unwrap_or(hits[0].1);
+            // 同一 app id 可能挂在多个协议名下（如 超自然 + 巨人网络通用协议），字节要合并
+            marked_bytes = hits
+                .iter()
+                .filter(|(_, id, _)| *id == marked_app)
+                .map(|(_, _, b)| *b)
+                .sum();
             let slot = snap.minutes.entry(mac_upper.clone()).or_default();
             for m in backfill_from..=backfill_to {
                 if let std::collections::hash_map::Entry::Vacant(e) = slot.entry(m) {
@@ -270,8 +278,10 @@ async fn sample_once(db: &std::sync::Arc<Database>, router: &RouterClient) {
 
         // 落库：内存快照重启即失效，写进 video_windows 才能跨重启累加，
         // 也让日志页能显示爱快识别到的 App。
+        // 字节增量按回填分钟数均摊写进 download_bytes（只观测，不回改判定）。
         if !newly_marked.is_empty() && !marked_app.is_empty() {
             let today_str = today.format("%Y-%m-%d").to_string();
+            let per_min = marked_bytes / newly_marked.len() as i64;
             for m in newly_marked {
                 let Some(ts) = chrono::Local
                     .timestamp_opt(m * 60, 0)
@@ -280,7 +290,9 @@ async fn sample_once(db: &std::sync::Arc<Database>, router: &RouterClient) {
                 else {
                     continue;
                 };
-                if let Err(e) = db.upsert_activity_minute(&mac_upper, &today_str, &ts, marked_app) {
+                if let Err(e) =
+                    db.upsert_activity_minute(&mac_upper, &today_str, &ts, marked_app, per_min)
+                {
                     warn!("爱快用量采集：写入 {} {} 失败: {}", mac_upper, ts, e);
                 }
             }
